@@ -32,3 +32,105 @@
  .arena .controls{grid-template-columns:1fr 1fr;left:6px;right:6px;bottom:6px;gap:5px}
  .arena .inventory-control{grid-column:span 2;grid-row:2}
 }
+
+/* V0.3 – a compact, synchronized briefing & countdown, plus an aiming state label. */
+.briefing-page{justify-content:center;max-width:1000px}
+.brief-match{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 13px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.brief-match>strong{font-size:clamp(.65rem,1.8vw,1.05rem);color:var(--lime);white-space:nowrap;letter-spacing:.03em}
+.brief-player{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.brief-player.enemy{flex-direction:row-reverse;text-align:right}
+.brief-player svg{flex-shrink:0;width:46px;height:46px}
+.brief-player>div{display:flex;flex-direction:column;min-width:0}
+.brief-player b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.88rem}
+.brief-player small{font-size:.66rem}
+.brief-player small.is-ready{color:var(--lime)}
+.brief-rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.brief-card{padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:13px;display:flex;flex-direction:column;gap:5px}
+.brief-card h3{line-height:1.15;font-size:clamp(.84rem,1.8vw,1.13rem)}
+.brief-card p{font-size:clamp(.7rem,1.4vw,.9rem)}
+.brief-icon{font-size:1.55rem}
+.brief-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brief-footer button{white-space:nowrap}
+.countdown-page{max-width:1100px;background:radial-gradient(ellipse at 50% 50%,#274d49 0%,var(--bg) 68%)}
+.count-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;min-height:0}
+.count-round{font-size:.78rem;color:var(--lime);font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+.count-ring{--progress:100%;width:clamp(110px,29vh,200px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--lime) var(--progress),#41625a 0);padding:5px;box-shadow:0 6px 25px #0005}
+.count-number{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:#172d32;font-weight:1000;font-size:clamp(4rem,14vh,8rem);line-height:1;color:var(--lime);font-variant-numeric:tabular-nums}
+.count-number.pop{animation:count-pop .24s ease-out}
+@keyframes count-pop{0%{transform:scale(.88);opacity:.55}100%{transform:scale(1);opacity:1}}
+.aim-mode{position:absolute;top:7px;left:8px;font-size:clamp(.56rem,1.45vw,.75rem);color:#eaf1df;background:#173643d4;border:1px solid #ffffff50;padding:5px 8px;border-radius:99px;pointer-events:none;z-index:3;white-space:nowrap}
+.aim-mode.precise{background:#1b6685;border-color:#e4faff}
+@media(max-height:460px) and (orientation:landscape){
+ .briefing-page{gap:7px}
+ .brief-match{padding:4px 8px}
+ .brief-player svg{width:37px;height:37px}
+ .brief-card{padding:7px;gap:3px}
+ .brief-icon{font-size:1.2rem}
+ .brief-card p{font-size:.68rem}
+ .brief-footer button{padding:7px 10px}
+ .count-stage{gap:5px}
+}
+@media(max-width:590px) and (orientation:portrait){
+ .briefing-page{overflow:auto}
+ .brief-rules{grid-template-columns:1fr;gap:6px}
+ .brief-card{display:grid;grid-template-columns:32px 1fr;gap:4px}
+ .brief-card .brief-icon{grid-row:span 2}
+ .brief-card p{grid-column:2}
+ .brief-match{gap:4px;padding:6px}
+ .brief-match>strong{font-size:.52rem}
+ .brief-player svg{width:28px;height:28px}
+ .brief-player b{font-size:.7rem}
+ .brief-player small{font-size:.55rem}
+ .brief-footer{gap:6px}
+ .brief-footer button{font-size:.76rem;padding:9px}
+ .aim-mode{top:31px;left:6px}
+}
+@media(prefers-reduced-motion:reduce){.count-number.pop{animation:none}}
+
+/* V0.4 — the capital and shop display share one currency, with a transparent ledger. */
+.capital-wallet{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:6px 12px;flex-shrink:0}
+.wallet-total{display:flex;flex-direction:column;gap:1px;flex-shrink:0}
+.wallet-total small{font-size:.64rem;line-height:1.1}
+.wallet-total strong{font-size:clamp(.98rem,2.4vw,1.35rem);font-weight:950;color:var(--lime);font-variant-numeric:tabular-nums;line-height:1.1}
+.wallet-detail{font-size:clamp(.62rem,1.5vw,.82rem);font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;line-height:1.35}
+.shop-ledger{padding:5px 9px;border-radius:8px;background:#1a303d;border:1px solid var(--line);font-size:clamp(.63rem,1.5vw,.83rem);font-weight:650;line-height:1.25;color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0}
+@media(max-height:460px) and (orientation:landscape){
+ .capital-wallet{padding:4px 8px;gap:7px}
+ .wallet-total{flex-direction:row;align-items:center;gap:6px}
+ .wallet-total small{font-size:.61rem}
+ .shop-ledger{padding:3px 7px;font-size:.62rem}
+}
+@media(max-width:590px) and (orientation:portrait){
+ .capital-wallet{padding:5px 7px;gap:7px}
+ .wallet-total{white-space:nowrap}
+ .wallet-total small{font-size:.59rem}
+ .wallet-detail{font-size:.61rem}
+}
+
+/* V0.4.2 – dedicated standard practice item, visually separate from damaging ammunition. */
+.arena .itemchip.practice-chip{background:#1d4849;border-color:#76c5b4;min-width:52px}
+.arena .itemchip.practice-chip small{color:#9ff4d9;font-weight:850;font-size:.57rem;letter-spacing:.03em}
+.arena .itemchip.practice-chip.active{background:#275d55;border-color:#d3f780}
+.arena .throwbox button.accent.practice-throw{background:#a9e3cb;border-color:#6ec6ae;color:#153a34;box-shadow:inset 0 1px 0 #e1fbeb}
+
+/* V0.5 – classic and quick mode selection. */
+.game-mode-selector{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.game-mode-selector button{font-size:.77rem;padding:7px 8px;white-space:nowrap;line-height:1.15;background:#142833}
+.game-mode-selector button.active{background:#c8f477;color:#172e24;border-color:#c8f477;font-weight:900}
+.game-mode-note{font-size:.66rem;color:#c1d6d3;line-height:1.15}
+.lobby-mode{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:9px}
+.lobby-mode>small:last-child{font-size:.63rem}
+.quick-game .game-top{min-height:35px}
+.arena .quick-inventory{align-items:center;text-align:center;gap:4px;justify-content:center}
+.quick-inventory .shelf-label{width:100%}
+.quick-inventory .quick-shelf{justify-content:center;width:100%;overflow:visible}
+.quick-inventory .itemchip{min-width:100px;justify-content:center;gap:2px 6px;padding:4px 10px}
+.quick-inventory .itemchip .emoji{font-size:1.65rem}
+.quick-inventory .itemchip b{font-size:1rem}
+.quick-inventory .itemchip small{font-size:.71rem}
+@media(max-height:460px) and (orientation:landscape){
+ .game-mode-selector button{padding:5px 8px;font-size:.73rem}
+ .game-mode-note{font-size:.59rem}
+ .quick-inventory .itemchip{min-width:88px;padding:2px 6px}
+ .quick-inventory .itemchip .emoji{font-size:1.2rem}
+}
