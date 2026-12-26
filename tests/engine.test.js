@@ -48,3 +48,18 @@ test('Zahlenspiele starten mit frischem Feld; Aktionen alter Phase werden abgewi
  const s=fresh(),oldGrid=s.gridId,oldPhase=s.phaseId;step(s,3.1);assert.notEqual(s.gridId,oldGrid);
  assert(!act(s,0,{type:'tap',gridId:oldGrid,index:2}));step(s,27);assert(!action(s,0,{type:'ready',phaseId:oldPhase}))
 });
+test('Shop bleibt ohne Zeitlimit geöffnet, auch wenn ein Spieler längst bereit ist',()=>{
+ const s=fresh();step(s,30.1);assert.equal(s.phase,'shop');assert.equal(s.left,null);
+ assert(act(s,0,{type:'ready'}));step(s,600);
+ assert.equal(s.phase,'shop');assert.equal(s.left,null);assert.equal(s.round,0);
+ assert(act(s,1,{type:'buy',id:'wood'}));assert.equal(s.players[1].inv.wood,1);
+ assert(!act(s,0,{type:'buy',id:'tomato'}));
+ assert(act(s,1,{type:'ready'}));step(s,.05);
+ assert.equal(s.phase,'battle');assert.equal(s.round,1);assert(s.left>119.9);
+});
+test('Auch beim Nachkauf gilt kein Zeitlimit, Bestände und LP bleiben erhalten',()=>{
+ const s=battle();s.players[0].lp=64;s.players[0].inv.tomato=4;
+ step(s,120.1);assert.equal(s.phase,'capital');step(s,30.1);assert.equal(s.phase,'shop');
+ step(s,180);assert.equal(s.phase,'shop');assert.equal(s.players[0].lp,64);assert.equal(s.players[0].inv.tomato,4);
+ act(s,0,{type:'ready'});act(s,1,{type:'ready'});step(s,.05);assert.equal(s.round,2);assert.equal(s.phase,'battle');
+});

@@ -1,4 +1,4 @@
-# Crazy Throw Duell · Version 0.1.0
+# Crazy Throw Duell · Version 0.2.0
 
 Eigenständiges Wurf-Duell im Number-Rush-Universum. Zwei Smartphones im Querformat, zwei Spieler gleichzeitig, jeweils 100 LP. Die 15 Figuren stammen aus dem eigenen Vorgängerprojekt **Number Rush Duell 1.9.3**.
 
@@ -9,6 +9,8 @@ Eigenständiges Wurf-Duell im Number-Rush-Universum. Zwei Smartphones im Querfor
 3. In GitHub unter **Settings → Pages** als Build-Quelle **Deploy from a branch** wählen, Branch **main**, Ordner **/ (root)**, speichern.
 4. Sobald die Bereitstellung abgeschlossen ist, den von GitHub angezeigten HTTPS-Link auf beiden Smartphones öffnen. Typischer Aufbau: `https://<GitHub-Benutzername>.github.io/crazy-throw-duell/`.
 5. Auf dem Android-Gerät im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Auf dem iPhone in Safari „Teilen → Zum Home-Bildschirm“ verwenden. Das Spiel ist vorzugsweise im Querformat zu spielen; die installierte PWA fordert Landscape an. Ob das Gerät die Orientierung erzwingt, hängt vom jeweiligen Betriebssystem und Browser ab.
+
+**Update von Version 0.1:** Die ZIP-Datei entpacken und die vorhandenen Dateien im bestehenden GitHub-Repository überschreiben. Es ist kein neues Repository erforderlich. Die URL bleibt gleich. Nach dem GitHub-Pages-Deployment auf beiden Geräten komplett schließen und erneut öffnen; im Menü muss V0.2.0 stehen. Alte und neue Versionen können nicht zusammen spielen.
 
 Keine Datenbank, kein API-Key, keine Build-Pipeline, kein Node-Server erforderlich. Alle Spielbestandteile sind statische Dateien. Das bisherige Number-Rush-Repository bleibt unberührt.
 
@@ -41,23 +43,23 @@ Der Host berechnet den Kampf verbindlich. Bei erkanntem Verbindungsabbruch pausi
 ## Regeln
 
 ### Kapitaljagd
-- 30 Sekunden, positives Zahlenfeld antippen, negative Zahlen vermeiden.
+- 30 Sekunden, positives Zahlenfeld antippen, negative Zahlen vermeiden. Haptisches Feedback ist standardmäßig aktiv (kurz bei positiven, doppelt bei negativen Zahlen); im Hauptmenü separat abschaltbar. Vibration ist abhängig von der Browser-Unterstützung, insbesondere iOS Safari bietet dafür in der Regel keine Web-Vibration.
 - Das Feld enthält 60 Werte von −15 bis +20, Wechsel nach jeweils 3 Sekunden. Beide Spieler erhalten dasselbe Feld. 
 - 8 Rohpunkte = 1 Einkaufspunkt, abgerundet. Mindestens 40 Punkte Kapital pro Runde als Einstiegs-/Nachschubschutz.
 - Punkte werden addiert; bisheriges Guthaben bleibt erhalten.
 
 ### Shop
-- 30 Sekunden oder bis beide bereit sind.
+- Kein Zeitlimit – die Kampfphase startet erst, wenn beide Spieler „Bereit für Kampf“ bestätigen. Der Status zeigt, wie viele Spieler bereit sind.
 - Wurf-, Verteidigungs- und Spezialgegenstände; + kaufen, − gibt nur Einkäufe der aktuellen Phase zurück.
 - Die Inventare und das Guthaben bleiben vor dem Gegner geheim.
-- Ein durchschnittliches Zielbudget von etwa 100 Punkten soll rund 15–25 Würfe inklusive Schutz ermöglichen. Kaufpreise und Zahlen-Umrechnung sind in v0.1 bewusst Testwerte.
+- Ein durchschnittliches Zielbudget von etwa 100 Punkten soll rund 15–25 Würfe inklusive Schutz ermöglichen. Kaufpreise und Zahlen-Umrechnung bleiben bewusst Testwerte.
 - Nicht ausgegebenes Guthaben und Restinventar bleiben im nächsten Shop erhalten.
 
 ### Kampf
 - Beide 100 LP zum Start des gesamten Duells. Wurfphasen dauern **120 Sekunden**.
 - Zielwinkel 15–75°, Wurfstärke 10–100 %; Schwerkraft, Distanz (28–64 m) und Wind wirken auf jedes Geschoss unterschiedlich.
 - Die eigene Figur wird immer links angezeigt. Der Windpfeil ist auf die jeweilige Blickrichtung gespiegelt.
-- Gegenstand wählen, Winkel/Power einstellen und werfen. Nachladezeit gilt global pro Spieler, damit ein Wechsel des Gegenstands sie nicht umgeht.
+- Gegenstand wählen, Winkel/Power einstellen und werfen. Alle Regler, das Inventar und der Wurfbutton befinden sich als integrierte Bedienfelder direkt unten in der Arena. Nachladezeit gilt global pro Spieler, damit ein Wechsel des Gegenstands sie nicht umgeht.
 - Ein Schutzgegenstand hat eigene HP, absorbiert eingehende Würfe und kann überworfen werden. Überschüssiger Schaden wird an LP weitergegeben. Der nächste Schild kann erst aufgestellt werden, nachdem der aktive Schild zerstört ist. Schild-HP bleiben über den Nachkauf erhalten.
 - Notfall-Wattebausch: bei völlig leerem Wurfinventar kostenlos, 2 LP, 8 Sekunden Nachladezeit.
 - Spezial: Zielhilfe zeigt beim nächsten Wurf die komplette Flugkurve; Reparatur stellt bis zu 25 Schild-HP wieder her.
@@ -91,6 +93,6 @@ Regeltests: `npm test` (Node.js 18 oder neuer; keine Paketinstallation erforderl
 
 ## Versionsstand und Grenzen
 
-Erster spielbarer Prototyp, bewusst noch ohne globale Rangliste, Konten, weitere Arenen, Kollision zwischen Geschossen, wechselnde Position während einer Kampfphase, echte Bluetooth-Direktkopplung oder native Apps. Bumerang ist aktuell ein stabiler Wurfgegenstand, ohne Rückkehrmechanik. Die Preisbalance muss anhand realer 2-Minuten-Spiele getestet werden. Die automatisierten Tests prüfen die Spielregeln; die konkrete Netzwerkkompatibilität mit zwei echten Smartphones (Android/iOS) und der öffentlichen PeerJS-Infrastruktur muss nach dem GitHub-Upload überprüft werden.
+Spielbare zweite Version, bewusst noch ohne globale Rangliste, Konten, weitere Arenen, Kollision zwischen Geschossen, wechselnde Position während einer Kampfphase, echte Bluetooth-Direktkopplung oder native Apps. Bumerang ist aktuell ein stabiler Wurfgegenstand, ohne Rückkehrmechanik. Die Preisbalance muss anhand realer 2-Minuten-Spiele getestet werden. Die automatisierten Tests prüfen die Spielregeln; die konkrete Netzwerkkompatibilität mit zwei echten Smartphones (Android/iOS) und der öffentlichen PeerJS-Infrastruktur muss nach dem GitHub-Upload überprüft werden.
 
 Bei späteren Updates nach Änderungen an den App-Dateien die Versionsnummer in `engine.js` und `package.json` sowie den Cache-Namen in `sw.js` erhöhen. Beide Geräte müssen dieselbe Version geladen haben.

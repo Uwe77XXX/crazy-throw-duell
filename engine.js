@@ -1,6 +1,6 @@
 // Crazy Throw Duell · unabhängige, host-autorisierte Spielsimulation.
-export const VERSION='0.1.0';
-export const CAPITAL=30, SHOP=30, BATTLE=120, G=9.81, PHYSICS_RATE=1.5;
+export const VERSION='0.2.0';
+export const CAPITAL=30, SHOP=null, BATTLE=120, G=9.81, PHYSICS_RATE=1.5;
 export const ITEMS = [
  {id:'cotton',e:'⚪',name:'Wattebausch',kind:'throw',cost:1,damage:5,cd:2,speed:30,wind:1.75,desc:'Leicht und windanfällig'},
  {id:'tomato',e:'🍅',name:'Tomate',kind:'throw',cost:3,damage:10,cd:3,speed:31,wind:1,desc:'Schnell nachgeladen'},
@@ -156,14 +156,14 @@ function botTick(s,dt){
 function crosses(x1,x2,plane){return (x1<=plane&&x2>=plane)||(x1>=plane&&x2<=plane)}
 export function tick(s,dt){
  if(!s||s.paused||s.phase==='ended')return;
- dt=clamp(dt,0,.1);s.time+=dt;s.phaseTime+=dt;s.left=Math.max(0,s.left-dt);
+ dt=clamp(dt,0,.1);s.time+=dt;s.phaseTime+=dt;if(s.left!==null)s.left=Math.max(0,s.left-dt);
  if(s.bot)botTick(s,dt);
  if(s.phase==='capital'){
   if(s.left<=1e-6)shop(s);
   else if(Math.floor((s.phaseTime-dt)/3)!==Math.floor(s.phaseTime/3))newGrid(s);
   return;
  }
- if(s.phase==='shop'){if(s.left<=1e-6||s.players.every(p=>p.ready))startFight(s);return}
+ if(s.phase==='shop'){if(s.players.every(p=>p.ready))startFight(s);return}
  if(s.phase!=='battle')return;
  s.players.forEach((p,i)=>{
   p.cooldown=Math.max(0,p.cooldown-dt);p.slow=Math.max(0,p.slow-dt);

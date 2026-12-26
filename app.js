@@ -8,13 +8,15 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const clock=t=>{let v=Math.max(0,Math.ceil(t));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
-let profile=read('ctd-profile',{name:'Spieler',avatar:0}),sound=read('ctd-sound',true);
+let profile=read('ctd-profile',{name:'Spieler',avatar:0}),sound=read('ctd-sound',true),haptics=read('ctd-haptics',true);
 if(!Number.isInteger(profile.avatar)||profile.avatar<0||profile.avatar>=avatarNames.length)profile.avatar=0;
 let state=null,current=null,role=null,seat=0,net=null,phaseKey='',mode='',room='',guestToken=null,token='',connected=false,lastMessage=0,lastSent=0,lastPing=0,viewAt=0,angle=45,power=70,selected='tomato',filter='throw',lastGrid='',optimistic=new Set(),lastEvent=0,frameId=0,tickAt=0,acc=0,wake=null,toastTimer,connectionNotice='',audioCtx=null,localStage='',lobbyStatus='',lobbyTab='online';
 let scene=null,installPrompt=null;
 const version='V'+VERSION;
 function tell(msg){const el=$('toast');el.textContent=msg;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3200)}
 function beep(kind='tap'){if(!sound)return;try{audioCtx||=new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume().catch(()=>{});const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;let [f,end,d]=kind==='hit'?[180,55,.18]:kind==='throw'?[420,170,.11]:kind==='bad'?[130,95,.1]:kind==='phase'?[440,740,.2]:[640,540,.045];o.type=kind==='hit'?'triangle':'sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d);g.gain.setValueAtTime(.052,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(t+d)}catch{}}
+// Android/andere Browser mit Vibration API: positive und negative Zahlen taktil unterscheiden.
+function buzz(pattern=25){if(!haptics||typeof navigator.vibrate!=='function')return;try{navigator.vibrate(pattern)}catch{}}
 function button(id,txt,cls=''){return '<button id="'+id+'" class="'+cls+'">'+txt+'</button>'}
 function on(id,fn){const e=$(id);if(e)e.onclick=fn}
 function header(title=''){return '<header class="page-head"><div class="brand">Crazy Throw Duell</div><div class="version">'+(title?esc(title)+' · ':'')+version+'</div></header>'}
@@ -26,13 +28,13 @@ function home(){$('disconnectOverlay')?.remove();$('leaveOverlay')?.remove();res
  '<div class="home-hero"><div><h1>Crazy Throw<span>Duell</span></h1><p>100 LP · 120 Sekunden · Zwei Spieler gleichzeitig</p></div><div class="hero-art">'+avatarArt(0,100)+'<b>⚡</b>'+avatarArt(8,100)+'</div></div>'+
  '<div class="home-grid"><section class="panel"><div class="row space"><h2>Deine Figur</h2><small>Number Rush</small></div><input id="name" maxlength="20" placeholder="Spielername" value="'+esc(profile.name)+'" aria-label="Spielername"><div class="avatars" id="avatars"></div></section>'+
  '<section class="panel"><h2>Duell starten</h2><button class="primary mode-btn" id="multi"><span class="mode-icon">📱</span><span>2 Handys<small>WLAN, Hotspot oder online</small></span></button><button class="mode-btn" id="bot"><span class="mode-icon">🤖</span><span>Training gegen Bot<small>Alle Spielphasen alleine testen</small></span></button><button class="mode-btn" id="help"><span class="mode-icon">?</span><span>Spielregeln<small>So funktioniert Crazy Throw</small></span></button></section></div>'+
- '<footer class="footer"><button class="small ghost" id="sound">'+(sound?'🔊 Ton an':'🔇 Ton aus')+'</button><button class="small ghost" id="install">App installieren</button><span>Eigenständiges Number-Rush-Spiel</span></footer></section>';
- drawAvatars();$('name').onchange=saveProfile;on('multi',()=>{saveProfile();beep();lobby()});on('bot',()=>{saveProfile();beep();startBot()});on('help',()=>{saveProfile();help()});on('sound',()=>{sound=!sound;store('ctd-sound',sound);$('sound').textContent=sound?'🔊 Ton an':'🔇 Ton aus';beep()});on('install',install);
+ '<footer class="footer"><button class="small ghost" id="sound">'+(sound?'🔊 Ton an':'🔇 Ton aus')+'</button><button class="small ghost" id="haptics" aria-pressed="'+haptics+'">'+(haptics?'📳 Vibration an':'📴 Vibration aus')+'</button><button class="small ghost" id="install">App installieren</button><span>Eigenständiges Number-Rush-Spiel</span></footer></section>';
+ drawAvatars();$('name').onchange=saveProfile;on('multi',()=>{saveProfile();beep();lobby()});on('bot',()=>{saveProfile();beep();startBot()});on('help',()=>{saveProfile();help()});on('sound',()=>{sound=!sound;store('ctd-sound',sound);$('sound').textContent=sound?'🔊 Ton an':'🔇 Ton aus';beep()});on('haptics',()=>{haptics=!haptics;store('ctd-haptics',haptics);$('haptics').textContent=haptics?'📳 Vibration an':'📴 Vibration aus';$('haptics').setAttribute('aria-pressed',String(haptics));if(haptics){if(typeof navigator.vibrate==='function')buzz(45);else tell('Dieser Browser unterstützt keine Vibration.')}});on('install',install);
 }
 function drawAvatars(){const el=$('avatars');if(!el)return;el.innerHTML=avatarNames.map((n,i)=>'<button class="avatar '+(profile.avatar===i?'active':'')+'" data-ava="'+i+'" title="'+esc(n)+'" aria-label="'+esc(n)+'" aria-pressed="'+(profile.avatar===i)+'">'+avatarArt(i,50)+'<small>'+esc(n)+'</small></button>').join('');
  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{saveProfile();profile.avatar=Number(b.dataset.ava);store('ctd-profile',profile);drawAvatars();beep()});
 }
-function help(){app.innerHTML='<section class="page narrow">'+header('Spielregeln')+'<div class="panel"><h2>So gewinnst du</h2><p>Beide starten mit 100 LP. Wer zuerst auf 0 fällt, verliert. Beide spielen gleichzeitig.</p><h3>1 · Kapitaljagd (30 s)</h3><p>Positive Zahlen antippen, negative vermeiden. Alle drei Sekunden erscheinen neue Zahlen. Je 8 Rohpunkte erhältst du einen Shop-Punkt, mindestens 40 pro Runde.</p><h3>2 · Geheimer Shop (30 s)</h3><p>Angriffe, Schilde und Spezialgegenstände kaufen. Nicht ausgegebene Punkte und unbenutzte Gegenstände bleiben erhalten. Sind beide bereit, beginnt der Kampf.</p><h3>3 · Kampf (2 min)</h3><p>Winkel und Wurfstärke einstellen, Gegenstand wählen und werfen. Der Wind ist in Blickrichtung angegeben. Fliegt ein Gegenstand zu hoch, kann er den Schild überwinden. Schilde bleiben bis zur Zerstörung aktiv.</p><p>Ist dein Wurfinventar leer, erhältst du alle 8 Sekunden einen Notfall-Wattebausch (2 LP). Nach 2 Minuten endet die Wurfphase; fliegende Geschosse und Folgeschäden werden noch ausgewertet.</p><p>Danach geht es wieder zur Kapitaljagd. Lebenspunkte werden nicht aufgefüllt. Der Abstand und Wind ändern sich je Kampfphase.</p>'+button('back','Zurück','primary')+'</div></section>';on('back',home)}
+function help(){app.innerHTML='<section class="page narrow">'+header('Spielregeln')+'<div class="panel"><h2>So gewinnst du</h2><p>Beide starten mit 100 LP. Wer zuerst auf 0 fällt, verliert. Beide spielen gleichzeitig.</p><h3>1 · Kapitaljagd (30 s)</h3><p>Positive Zahlen antippen, negative vermeiden. Alle drei Sekunden erscheinen neue Zahlen. Je 8 Rohpunkte erhältst du einen Shop-Punkt, mindestens 40 pro Runde.</p><h3>2 · Geheimer Shop (ohne Zeitlimit)</h3><p>Angriffe, Schilde und Spezialgegenstände kaufen. Nicht ausgegebene Punkte und unbenutzte Gegenstände bleiben erhalten. Nehmt euch beim Einkaufen so viel Zeit wie nötig. Sind beide bereit, beginnt der Kampf.</p><h3>3 · Kampf (2 min)</h3><p>Winkel und Wurfstärke einstellen, Gegenstand wählen und werfen. Der Wind ist in Blickrichtung angegeben. Fliegt ein Gegenstand zu hoch, kann er den Schild überwinden. Schilde bleiben bis zur Zerstörung aktiv.</p><p>Ist dein Wurfinventar leer, erhältst du alle 8 Sekunden einen Notfall-Wattebausch (2 LP). Nach 2 Minuten endet die Wurfphase; fliegende Geschosse und Folgeschäden werden noch ausgewertet.</p><p>Danach geht es wieder zur Kapitaljagd. Lebenspunkte werden nicht aufgefüllt. Der Abstand und Wind ändern sich je Kampfphase.</p>'+button('back','Zurück','primary')+'</div></section>';on('back',home)}
 async function install(){if(installPrompt){await installPrompt.prompt();installPrompt=null}else tell('Android: Browser-Menü → App installieren. iPhone: Safari → Teilen → Zum Home-Bildschirm. Auf GitHub Pages öffnen.')}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 function lobby(tab=lobbyTab){closeNet();role=null;mode='';lobbyTab=tab;localStage='';lobbyStatus='';app.innerHTML='<section class="page narrow">'+header('Multiplayer')+'<div class="page-head"><h2>2 Handys koppeln</h2>'+button('back','Zurück','small ghost')+'</div><div class="tabs">'+button('onlineTab','Raumcode',tab==='online'?'active':'')+button('localTab','Lokal / Hotspot',tab==='local'?'active':'')+'</div><section class="panel" id="lobbyBody">'+(tab==='online'?'<h3>Mit Raumcode</h3><p>Öffnet dieselbe App-Version auf beiden Geräten. Der Verbindungsaufbau benötigt Internet; im gleichen WLAN oder Hotspot ist eine direkte WebRTC-Verbindung besonders wahrscheinlich.</p>'+button('host','Raum erstellen','primary')+'<div class="row"><input id="roomInput" inputmode="numeric" maxlength="6" placeholder="6-stelliger Raumcode" aria-label="Raumcode">'+button('join','Beitreten','accent')+'</div>':'<h3>Ohne Signalisierungsserver</h3><p>Beide Handys müssen im selben WLAN oder Hotspot sein. Tauscht die langen Kopplungscodes per Kopieren/Teilen aus. Funktioniert nur, wenn der Browser und das WLAN direkte WebRTC-Verbindungen zulassen.</p>'+button('localHost','Handy 1 · Einladung erstellen','primary')+button('localGuest','Handy 2 · Einladung eingeben','accent'))+'<div id="netStatus" class="status">Bereit</div></section><p>Bluetooth-Direktkopplung ist in dieser PWA nicht zuverlässig plattformübergreifend möglich.</p></section>';
@@ -127,7 +129,7 @@ function setView(s){
  else if(s.phase==='battle')updateFight();
  if(s.paused&&!connected&&s.phase!=='ended')showDisconnect();
 }
-function phaseHead(title,sub){return '<header class="phase-head"><div class="grow"><div class="row"><span class="brand">Crazy Throw</span><span class="version">· Runde '+(current.round+1)+'</span></div><h2>'+title+'</h2><p>'+sub+'</p></div><div class="phase-pills"><div class="phase-pill"><small>Zeit</small><strong id="phaseTime">--</strong></div><div class="phase-pill"><small id="scoreLabel">Punkte</small><strong id="phaseScore">0</strong></div></div>'+button('leave','✕','small ghost')+'</header>'}
+function phaseHead(title,sub,shop=false){return '<header class="phase-head"><div class="grow"><div class="row"><span class="brand">Crazy Throw</span><span class="version">· Runde '+(current.round+1)+'</span></div><h2>'+title+'</h2><p>'+sub+'</p></div><div class="phase-pills"><div class="phase-pill"><small>'+(shop?'Bereit':'Zeit')+'</small><strong id="phaseTime">--</strong></div><div class="phase-pill"><small id="scoreLabel">Punkte</small><strong id="phaseScore">0</strong></div></div>'+button('leave','✕','small ghost')+'</header>'}
 function renderCapital(){app.innerHTML='<section class="phase-page">'+phaseHead('Kapitaljagd','Tippe positive Zahlen an. Alle 3 Sekunden wechselt das Feld.')+'<div class="progress-track"><i id="phaseProgress"></i></div><div class="capital-grid" id="numberGrid"></div><footer class="row space"><small id="capitalHint">8 Rohpunkte = 1 Shop-Punkt · mindestens 40</small><small>'+esc(current.players[seat].name)+' · '+current.players[seat].lp+' LP</small></footer></section>';on('leave',leavePrompt)}
 function updateCapital(){
  const s=current,p=s.players[seat];
@@ -137,13 +139,13 @@ function updateCapital(){
  if(lastGrid!==key){
   lastGrid=key;optimistic.clear();$('numberGrid').innerHTML=s.grid.map((v,i)=>'<button class="number" data-n="'+i+'" aria-label="'+v+'">'+v+'</button>').join('');
   $('numberGrid').querySelectorAll('button').forEach(b=>b.onclick=()=>{
-   const i=Number(b.dataset.n);if(optimistic.has(i)||b.disabled)return;optimistic.add(i);b.disabled=true;beep(s.grid[i]>=0?'tap':'bad');dispatch({type:'tap',gridId:s.gridId,index:i});
+   const i=Number(b.dataset.n);if(optimistic.has(i)||b.disabled)return;optimistic.add(i);b.disabled=true;const positive=s.grid[i]>=0;beep(positive?'tap':'bad');buzz(positive?28:[36,30,36]);if(!dispatch({type:'tap',gridId:s.gridId,index:i})){optimistic.delete(i);b.disabled=false;}
   });
  }
  $('numberGrid').querySelectorAll('button').forEach((b,i)=>{if(p.clicked.includes(i)||optimistic.has(i))b.disabled=true});
 }
 function renderShop(){
- app.innerHTML='<section class="phase-page">'+phaseHead('Geheimer Shop','Kaufe genug Gegenstände für die nächsten 2 Minuten.')+'<div class="tabs" id="shopTabs">'+button('tabThrow','Wurfgegenstände','active')+button('tabShield','Verteidigung')+button('tabSpecial','Spezial')+'</div><div class="shop-list" id="shopList"></div><div class="shop-bottom"><small id="shopHint"></small>'+button('ready','Bereit für Kampf','primary')+'</div></section>';
+ app.innerHTML='<section class="phase-page">'+phaseHead('Geheimer Shop','Ohne Zeitlimit · kaufe für die nächsten 2 Minuten.',true)+'<div class="tabs" id="shopTabs">'+button('tabThrow','Wurfgegenstände','active')+button('tabShield','Verteidigung')+button('tabSpecial','Spezial')+'</div><div class="shop-list" id="shopList"></div><div class="shop-bottom"><small id="shopHint"></small>'+button('ready','Bereit für Kampf','primary')+'</div></section>';
  on('leave',leavePrompt);on('ready',()=>{beep();dispatch({type:'ready'})});on('tabThrow',()=>shopTab('throw'));on('tabShield',()=>shopTab('shield'));on('tabSpecial',()=>shopTab('special'));renderShopItems();
 }
 function shopTab(k){filter=k;['Throw','Shield','Special'].forEach(x=>$('tab'+x).classList.toggle('active',x.toLowerCase()===k));renderShopItems();updateShop()}
@@ -152,9 +154,9 @@ function renderShopItems(){
  el.querySelectorAll('article').forEach(card=>{card.querySelector('.plus').onclick=()=>{dispatch({type:'buy',id:card.dataset.id});beep()};card.querySelector('.minus').onclick=()=>{dispatch({type:'sell',id:card.dataset.id});beep()}})
 }
 function updateShop(){
- const s=current,p=s.players[seat];$('phaseTime').textContent=clock(s.left);$('phaseScore').textContent=p.money;$('scoreLabel').textContent='Guthaben';
+ const s=current,p=s.players[seat],other=s.players[1-seat];$('phaseTime').textContent=s.players.filter(q=>q.ready).length+'/2';$('phaseScore').textContent=p.money;$('scoreLabel').textContent='Guthaben';
  const estimate=THROWS.reduce((t,i)=>t+(p.inv[i.id]||0)*(i.cd+3),0);
- $('shopHint').textContent=p.ready?'Bereit · Warte auf Gegner':ammoCount(p)+' Würfe · ca. '+Math.round(estimate/60*10)/10+' min mit Ziel- & Nachladezeit · Rest bleibt erhalten';
+ $('shopHint').textContent=p.ready?'✓ Einkauf abgeschlossen · warte auf den Gegner':(other.ready?'✓ Gegner ist bereit · ':'')+ammoCount(p)+' Würfe · ca. '+Math.round(estimate/60*10)/10+' min mit Ziel- & Nachladezeit · Rest bleibt erhalten';
  $('ready').disabled=p.ready;$('ready').textContent=p.ready?'✓ Bereit':'Bereit für Kampf';
  $('shopList').querySelectorAll('article').forEach(c=>{let item=BY_ID[c.dataset.id];c.querySelector('.qty').textContent=(p.inv[item.id]||0)+'×';c.querySelector('.minus').disabled=p.ready||!p.purchased[item.id];c.querySelector('.plus').disabled=p.ready||p.money<item.cost||(p.inv[item.id]||0)>=99;});
 }
@@ -162,13 +164,13 @@ function renderFight(){
  const p=current.players[seat],other=current.players[1-seat];
  if(!p.inv[selected])selected=THROWS.find(i=>p.inv[i.id]>0)?.id||'emergency';
  app.innerHTML='<section class="game"><header class="game-top"><div class="player-hud"><div class="hud-line"><span class="hud-name" id="meName"></span><span class="hud-lp" id="meLP"></span></div><div class="bar"><i id="meBar"></i></div><div class="shieldline" id="meShield"></div></div><div class="timerbox"><small id="roundLabel">Kampf</small><strong id="battleTime">02:00</strong></div><div class="player-hud enemy"><div class="hud-line"><span class="hud-name" id="enemyName"></span><span class="hud-lp" id="enemyLP"></span></div><div class="bar"><i id="enemyBar"></i></div><div class="shieldline" id="enemyShield"></div></div></header>'+
- '<div class="arena" id="arena"><canvas id="canvas" aria-label="Wurfspiel-Arena"></canvas><div class="arena-badge" id="arenaInfo"></div><div class="figure" id="meFig">'+avatarArt(p.avatar,100)+'</div><div class="figure" id="enemyFig">'+avatarArt(other.avatar,100)+'</div><div class="impact-note"><span id="eventText" hidden></span></div></div>'+
- '<section class="controls"><div class="control-panel"><label class="sl-label" for="angle">Winkel <b id="angleValue">'+angle+'°</b></label><input id="angle" aria-label="Wurfwinkel" type="range" min="15" max="75" step="1" value="'+angle+'"><label class="sl-label" for="power">Wurfstärke <b id="powerValue">'+power+' %</b></label><input id="power" aria-label="Wurfstärke" type="range" min="10" max="100" step="1" value="'+power+'"></div>'+
+ '<div class="arena" id="arena"><canvas id="canvas" aria-label="Wurfspiel-Arena"></canvas><div class="arena-badge" id="arenaInfo"></div><div class="figure" id="meFig">'+avatarArt(p.avatar,100)+'</div><div class="figure" id="enemyFig">'+avatarArt(other.avatar,100)+'</div><div class="impact-note"><span id="eventText" hidden></span></div>'+
+ '<section class="controls" id="fieldControls" aria-label="Steuerung im Spielfeld"><div class="control-panel aim-control"><label class="sl-label" for="angle">Winkel <b id="angleValue">'+angle+'°</b></label><input id="angle" aria-label="Wurfwinkel" type="range" min="15" max="75" step="1" value="'+angle+'"><label class="sl-label" for="power">Wurfstärke <b id="powerValue">'+power+' %</b></label><input id="power" aria-label="Wurfstärke" type="range" min="10" max="100" step="1" value="'+power+'"></div>'+
  '<div class="control-panel inventory-control"><div class="shelf-label"><span>Wurfgegenstände</span><span id="ammoLabel"></span></div><div class="itemshelf" id="attackShelf"></div><div class="shelf-label"><span>Schutz & Spezial</span><span id="aimLabel"></span></div><div class="itemshelf" id="defShelf"></div></div>'+
- '<div class="control-panel throwbox"><button id="throw" class="accent"><span id="throwEmoji">🍅</span><b id="throwText">WERFEN!</b><small id="throwInfo">Bereit</small></button><div class="subrow"><span id="connectionMode">'+(mode==='bot'?'BOT':'LIVE')+'</span><button id="leave" class="ghost">Verlassen</button></div></div></section></section>';
+ '<div class="control-panel throwbox"><button id="throw" class="accent"><span id="throwEmoji">🍅</span><b id="throwText">WERFEN!</b><small id="throwInfo">Bereit</small></button><div class="subrow"><span id="connectionMode">'+(mode==='bot'?'BOT':'LIVE')+'</span><button id="leave" class="ghost">Verlassen</button></div></div></section></div></section>';
  $('angle').oninput=e=>{angle=Number(e.target.value);$('angleValue').textContent=angle+'°'};$('power').oninput=e=>{power=Number(e.target.value);$('powerValue').textContent=power+' %'};
- on('throw',()=>{if(dispatch({type:'throw',id:selected,angle,power})){beep('throw');if(navigator.vibrate)navigator.vibrate(20)}});on('leave',leavePrompt);
- scene={canvas:$('canvas'),ctx:$('canvas').getContext('2d'),size:'',inventoryKey:'',eventId:0};updateFight();
+ on('throw',()=>{if(dispatch({type:'throw',id:selected,angle,power})){beep('throw');buzz(20)}});on('leave',leavePrompt);
+ scene={canvas:$('canvas'),ctx:$('canvas').getContext('2d'),controls:$('fieldControls'),size:'',inventoryKey:'',eventId:0};updateFight();
 }
 function shieldLabel(p){return p.shield?BY_ID[p.shield.id].e+' '+p.shield.hp+'/'+BY_ID[p.shield.id].hp+' HP':'Kein Schild'}
 function buildInventory(p){
@@ -197,7 +199,7 @@ function updateFight(){
  $('throwEmoji').textContent=it.e;$('throwText').textContent=s.settling?'WARTEN':p.slow>0?'AUSGERUTSCHT':p.cooldown>0?'NACHLADEN':'WERFEN!';
  $('throwInfo').textContent=s.settling?'Letzte Treffer':p.slow>0?Math.ceil(p.slow)+' s':p.cooldown>0?p.cooldown.toFixed(1)+' s':it.name;
  $('throw').disabled=s.paused||!connected||s.settling||s.left<=0||p.cooldown>0||p.slow>0;
- const newly=s.events.filter(e=>e.id>lastEvent);if(newly.length){lastEvent=newly.at(-1).id;const e=newly.at(-1);$('eventText').textContent=e.label;$('eventText').hidden=false;if(newly.some(e=>e.kind==='hit'&&e.seat===seat)){beep('hit');if(navigator.vibrate)navigator.vibrate([45,25,45]);$('meFig').classList.remove('hit');void $('meFig').offsetWidth;$('meFig').classList.add('hit')}}
+ const newly=s.events.filter(e=>e.id>lastEvent);if(newly.length){lastEvent=newly.at(-1).id;const e=newly.at(-1);$('eventText').textContent=e.label;$('eventText').hidden=false;if(newly.some(e=>e.kind==='hit'&&e.seat===seat)){beep('hit');buzz([45,25,45]);$('meFig').classList.remove('hit');void $('meFig').offsetWidth;$('meFig').classList.add('hit')}}
  if(!s.events.length||s.time-s.events.at(-1).time>2)$('eventText').hidden=true;
 }
 function renderEnd(){
@@ -210,23 +212,24 @@ function drawScene(now){
  const canvas=sc.canvas,ctx=sc.ctx,rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;if(w<1||h<1)return;
  const dpr=Math.min(2,window.devicePixelRatio||1),skey=w+'x'+h+'@'+dpr;
  if(sc.size!==skey){sc.size=skey;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}else ctx.setTransform(dpr,0,0,dpr,0,0);
- const ground=h*.83,margin=Math.max(34,w*.12),scale=(w-2*margin)/s.dist;
+ const dockH=sc.controls?.offsetHeight||100,fieldH=Math.max(78,h-dockH-9);
+ const ground=fieldH*.83,margin=Math.max(34,w*.12),scale=(w-2*margin)/s.dist;
  const X=x=>margin+(seat===0?x:s.dist-x)*scale;
- const Y=y=>ground-h*.82*(1-Math.exp(-Math.max(0,y)/15));
- let grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#83c3df');grad.addColorStop(.7,'#e5f4ce');grad.addColorStop(1,'#a5cf78');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+ const Y=y=>ground-fieldH*.82*(1-Math.exp(-Math.max(0,y)/15));
+ let grad=ctx.createLinearGradient(0,0,0,fieldH);grad.addColorStop(0,'#83c3df');grad.addColorStop(.7,'#e5f4ce');grad.addColorStop(1,'#a5cf78');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
  // Sonne, Wolken und sanfte, räumlich gestaffelte Gartenhügel.
- ctx.fillStyle='#ffecac';ctx.beginPath();ctx.arc(w*.83,h*.15,h*.09,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ffecac';ctx.beginPath();ctx.arc(w*.83,fieldH*.15,fieldH*.09,0,Math.PI*2);ctx.fill();
  function cloud(x,y,r){ctx.fillStyle='#f9ffff9e';[[0,0,1],[.8,-.25,.78],[1.5,.1,.7],[.25,-.6,.65]].forEach(([a,b,c])=>{ctx.beginPath();ctx.ellipse(x+r*a,y+r*b,r*c,r*c*.48,0,0,Math.PI*2);ctx.fill()})}
- cloud(w*.13,h*.18,h*.075);cloud(w*.57,h*.28,h*.055);
+ cloud(w*.13,fieldH*.18,fieldH*.075);cloud(w*.57,fieldH*.28,fieldH*.055);
  function hill(color,base,amp,offset){ctx.beginPath();ctx.moveTo(0,h);ctx.lineTo(0,base);for(let x=0;x<=w+7;x+=7)ctx.lineTo(x,base+Math.sin((x/w*3+offset)*Math.PI)*amp+Math.sin(x/w*Math.PI*7)*amp*.25);ctx.lineTo(w,h);ctx.closePath();ctx.fillStyle=color;ctx.fill()}
- hill('#99bc8d',h*.61,h*.075,.3);hill('#76a568',h*.7,h*.065,1.1);hill('#568746',h*.78,h*.035,.1);
- ctx.fillStyle='#83b351';ctx.fillRect(0,ground,w,h-ground);ctx.fillStyle='#577c36';ctx.fillRect(0,ground+h*.055,w,h*.12);ctx.fillStyle='#b9db80';ctx.fillRect(0,ground-3,w,3);
- for(let i=0;i<42;i++){let x=i*w/42+3,y=ground+h*.035;ctx.strokeStyle=i%3?'#98c65f':'#c6e48f';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-3,y-5);ctx.moveTo(x,y);ctx.lineTo(x+2,y-8);ctx.stroke()}
+ hill('#99bc8d',fieldH*.61,fieldH*.075,.3);hill('#76a568',fieldH*.7,fieldH*.065,1.1);hill('#568746',fieldH*.78,fieldH*.035,.1);
+ ctx.fillStyle='#83b351';ctx.fillRect(0,ground,w,h-ground);ctx.fillStyle='#577c36';ctx.fillRect(0,ground+fieldH*.055,w,h-ground);ctx.fillStyle='#b9db80';ctx.fillRect(0,ground-3,w,3);
+ for(let i=0;i<42;i++){let x=i*w/42+3,y=ground+fieldH*.035;ctx.strokeStyle=i%3?'#98c65f':'#c6e48f';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-3,y-5);ctx.moveTo(x,y);ctx.lineTo(x+2,y-8);ctx.stroke()}
  // Distanzmarkierung am Boden.
  ctx.strokeStyle='#e8f3cdbb';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X(0),ground+8);ctx.lineTo(X(s.dist),ground+8);ctx.stroke();
  for(let m=0;m<=s.dist;m+=10){ctx.beginPath();ctx.moveTo(X(m),ground+4);ctx.lineTo(X(m),ground+12);ctx.stroke()}
- ctx.fillStyle='#eaf4d6';ctx.font='600 10px system-ui';ctx.textAlign='center';ctx.fillText(s.dist+' m',w/2,Math.min(h-3,ground+23));
- const fs=clamp(h*.32,35,102);
+ ctx.fillStyle='#eaf4d6';ctx.font='600 10px system-ui';ctx.textAlign='center';ctx.fillText(s.dist+' m',w/2,Math.min(fieldH-2,ground+23));
+ const fs=clamp(fieldH*.32,35,102);
  for(let i=0;i<2;i++){
   const p=s.players[i],x=i===0?0:s.dist,el=i===seat?$('meFig'):$('enemyFig');
   if(el){el.style.width=fs+'px';el.style.height=fs+'px';el.style.left=X(x)+'px';el.style.top=(ground+3)+'px'}
@@ -248,12 +251,12 @@ function drawScene(now){
  for(const q of s.projectiles){
   const it=BY_ID[q.item],xx=q.x+q.vx*delta,yy=q.y+q.vy*delta;
   ctx.strokeStyle=q.seat===seat?'#335c78a0':'#b2493ba0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(xx-q.vx*.12),Y(yy-q.vy*.12));ctx.lineTo(X(xx),Y(yy));ctx.stroke();
-  ctx.save();ctx.translate(X(xx),Y(yy));ctx.rotate((q.age+delta)*3*(q.seat===seat?1:-1));ctx.font=clamp(h*.1,15,30)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(it.e,0,0);ctx.restore();
+  ctx.save();ctx.translate(X(xx),Y(yy));ctx.rotate((q.age+delta)*3*(q.seat===seat?1:-1));ctx.font=clamp(fieldH*.1,15,30)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(it.e,0,0);ctx.restore();
  }
  for(const e of s.events){const age=s.time-e.time;if(e.x==null||age>1.3||!['hit','shield','break','special','miss'].includes(e.kind))continue;
   const x=X(e.x),y=Y(e.y||0);ctx.save();ctx.globalAlpha=Math.max(0,1-age/1.3);
   if(e.kind==='hit'||e.kind==='break'){ctx.fillStyle=e.kind==='hit'?'#ffbf57':'#f5fff0';for(let j=0;j<7;j++){const a=j*Math.PI*2/7,r=6+age*28;ctx.beginPath();ctx.arc(x+Math.cos(a)*r,y+Math.sin(a)*r,Math.max(1,4-age*2),0,Math.PI*2);ctx.fill()}}
-  ctx.fillStyle=e.kind==='hit'?'#b53126':'#163342';ctx.strokeStyle='#fff9';ctx.lineWidth=3;ctx.font='bold '+clamp(h*.07,11,17)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeText(e.label,x,y-12-age*22);ctx.fillText(e.label,x,y-12-age*22);ctx.restore();
+  ctx.fillStyle=e.kind==='hit'?'#b53126':'#163342';ctx.strokeStyle='#fff9';ctx.lineWidth=3;ctx.font='bold '+clamp(fieldH*.07,11,17)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeText(e.label,x,y-12-age*22);ctx.fillText(e.label,x,y-12-age*22);ctx.restore();
  }
 }
 let lastRender=0;
