@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newMatch,tick,action,view,BY_ID,THROWS,FALLBACK,PRACTICE,QUICK_COTTON,trajectory,aimEnvelope,capitalBreakdown,MIN_CAPITAL,COUNTDOWN,CAPITAL,SHOP,BATTLE} from '../engine.js';
+import {newMatch,tick,action,view,BY_ID,THROWS,FALLBACK,PRACTICE,QUICK_COTTON,QUICK_AIM_DEFAULTS,QUICK_WIND_MIN,QUICK_WIND_MAX,QUICK_WIND_STRENGTH,PHYSICS_RATE,trajectory,aimEnvelope,capitalBreakdown,MIN_CAPITAL,COUNTDOWN,CAPITAL,SHOP,BATTLE} from '../engine.js';
 const raw=()=>newMatch([{name:'A',avatar:0},{name:'B',avatar:1}]);
 const step=(s,t)=>{for(let i=0;i<Math.ceil(t*60);i++)tick(s,1/60)};
 const act=(s,i,a)=>action(s,i,{phaseId:s.phaseId,...a});
@@ -172,7 +172,7 @@ const quickBattle=(bot=false)=>{
  const s=newMatch([{name:'A',avatar:0},{name:'B',avatar:2}],{ruleset:'quick',bot});
  assert.equal(s.phase,'briefing');act(s,0,{type:'ready'});if(!bot)act(s,1,{type:'ready'});
  for(let i=0;i<600&&s.phase!=='battle';i++){assert(['briefing','countdown'].includes(s.phase));tick(s,1/60)}
- assert.equal(s.phase,'battle');s.dist=35;s.wind=0;return s;
+ assert.equal(s.phase,'battle');s.dist=35;s.wind=0;s.windNext=s.time+1000;return s;
 };
 test('Schnellduell überspringt Zahlenspiel und Shop, beginnt nach Countdown mit 100 LP und hat kein Zeitlimit',()=>{
  const s=quickBattle();
@@ -206,4 +206,57 @@ test('Genau zwanzig erfolgreiche Schnell-Würfe beenden das Spiel ohne Nachschub
 });
 test('Schnellduell gegen Bot nutzt ausschließlich unbegrenzte Wattebäusche',()=>{
  const s=quickBattle(true);step(s,20);assert(s.players[1].throws>0);assert(s.projectiles.every(q=>q.item===QUICK_COTTON.id));assert.equal(s.players[1].shield,null);assert.equal(s.players[1].money,0);
+});
+
+test('Schnellduell: wechselnder Wind bleibt für beide Spieler synchron und unterscheidet sich deutlich',()=>{
+ const s=quickBattle();
+ s.wind=0;s.windNext=s.time+.25;
+ for(let i=0;i<8;i++){
+  const old=s.wind,deadline=s.windNext;
+  step(s,deadline-s.time+.05);
+  assert(Math.abs(s.wind-old)>=2);
+  assert(Math.abs(s.wind)<=QUICK_WIND_STRENGTH);
+  assert(s.windNext-s.time>=QUICK_WIND_MIN-.1);
+  assert(s.windNext-s.time<=QUICK_WIND_MAX);
+  assert.equal(view(s,0).wind,view(s,1).wind);
+  assert.equal(view(s,0).windNext,view(s,1).windNext);
+  assert.equal(s.events.at(-1).kind,'wind');
+ }
+ const before={wind:s.wind,next:s.windNext,time:s.time};
+ s.paused=true;step(s,30);
+ assert.deepEqual({wind:s.wind,next:s.windNext,time:s.time},before);
+});
+test('Bereits fliegende Wattebäusche behalten ihren Abwurfswind auch beim Windwechsel',()=>{
+ const s=quickBattle();s.wind=-3;s.windNext=s.time+.25;
+ assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:75,power:95}));
+ const q=s.projectiles[0],vx=q.vx;
+ assert.equal(q.wind,-3);
+ step(s,.3);
+ assert(Math.abs(s.wind+3)>=2);
+ assert.equal(q.wind,-3);
+ assert(Math.abs(q.vx-(vx-3*.28*QUICK_COTTON.wind*.3*PHYSICS_RATE))<1e-8);
+ step(s,.75);
+ assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:75,power:95}));
+ assert.equal(s.projectiles.at(-1).wind,s.wind);
+ assert(s.projectiles.includes(q));
+});
+test('Klassischer Modus: Wind bleibt innerhalb der Kampfphase konstant',()=>{
+ const s=battle();s.wind=3;assert.equal(s.windNext,null);
+ step(s,60);assert.equal(s.wind,3);assert.equal(s.windNext,null);
+});
+test('Schnellduell: Regler-Mittelstellung und Wurfzähler für persönliche Wurfbestätigung',()=>{
+ const s=quickBattle(),p=s.players[0];
+ assert.deepEqual(QUICK_AIM_DEFAULTS,{angle:45,power:55});
+ assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));
+ assert.equal(view(s,0).players[0].throws,1);
+ assert(!act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));
+ assert.equal(p.throws,1);
+ assert.equal(view(s,1).players[1].throws,0);
+});
+test('Auch beim stärksten Gegenwind ist die maximale Duelldistanz für beide Seiten erreichbar',()=>{
+ for(const seat of [0,1]){
+  const wind=seat===0?-QUICK_WIND_STRENGTH:QUICK_WIND_STRENGTH;
+  const t=trajectory(64,wind,seat,QUICK_COTTON,40,100).at(-1);
+  assert(seat===0?t.x>=64:t.x<=0);
+ }
 });

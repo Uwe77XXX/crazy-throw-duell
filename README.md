@@ -1,4 +1,4 @@
-# Crazy Throw Duell · Version 0.5.0
+# Crazy Throw Duell · Version 0.6.0
 
 Eigenständiges Wurf-Duell im Number-Rush-Universum. Zwei Smartphones im Querformat, zwei Spieler gleichzeitig, jeweils 100 LP. Die 15 Figuren stammen aus dem eigenen Vorgängerprojekt **Number Rush Duell 1.9.3**.
 
@@ -10,13 +10,13 @@ Eigenständiges Wurf-Duell im Number-Rush-Universum. Zwei Smartphones im Querfor
 4. Sobald die Bereitstellung abgeschlossen ist, den von GitHub angezeigten HTTPS-Link auf beiden Smartphones öffnen. Typischer Aufbau: `https://<GitHub-Benutzername>.github.io/crazy-throw-duell/`.
 5. Auf dem Android-Gerät im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Auf dem iPhone in Safari „Teilen → Zum Home-Bildschirm“ verwenden. Das Spiel ist vorzugsweise im Querformat zu spielen; die installierte PWA fordert Landscape an. Ob das Gerät die Orientierung erzwingt, hängt vom jeweiligen Betriebssystem und Browser ab.
 
-**Update von einer älteren Version:** Die ZIP-Datei entpacken und die vorhandenen Dateien im bestehenden GitHub-Repository überschreiben. Es ist kein neues Repository erforderlich. Die URL bleibt gleich. Nach dem GitHub-Pages-Deployment auf beiden Geräten komplett schließen und erneut öffnen; im Menü muss V0.5.0 stehen. Alte und neue Versionen können nicht zusammen spielen.
+**Update von einer älteren Version:** Die ZIP-Datei entpacken und die vorhandenen Dateien im bestehenden GitHub-Repository überschreiben. Es ist kein neues Repository erforderlich. Die URL bleibt gleich. Nach dem GitHub-Pages-Deployment auf beiden Geräten komplett schließen und erneut öffnen; im Menü muss V0.6.0 stehen. Alte und neue Versionen können nicht zusammen spielen.
 
 Keine Datenbank, kein API-Key, keine Build-Pipeline, kein Node-Server erforderlich. Alle Spielbestandteile sind statische Dateien. Das bisherige Number-Rush-Repository bleibt unberührt.
 
 ## Spielmodi
 - **Klassisch:** Zahlen sammeln, geheim einkaufen und in 120-Sekunden-Kampfphasen mit Gegenständen und Schilden kämpfen. Standard-Test-Wattebausch mit 0 LP ist immer kostenlos und ohne Nachladezeit verfügbar.
-- **Schnellduell:** Kein Zahlenspiel, kein Shop, keine Schilde, keine Spezialgegenstände. Beide starten mit 100 LP und unbegrenzt vielen kostenlosen Wattebauschen mit je 5 LP Schaden. Um reines Dauerklicken zu vermeiden, beträgt die Nachladezeit hier 1 Sekunde. Nach einem gemeinsamen Startbriefing und 3‑2‑1-Countdown beginnt das Duell direkt. Es gibt kein Zeitlimit und keine Nachschubphasen. Der Sieger ist der Spieler, der den Gegner zuerst auf 0 LP bringt.
+- **Schnellduell:** Kein Zahlenspiel, kein Shop, keine Schilde, keine Spezialgegenstände. Beide starten mit 100 LP und unbegrenzt vielen kostenlosen Wattebauschen mit je 5 LP Schaden. Um reines Dauerklicken zu vermeiden, beträgt die Nachladezeit hier 1 Sekunde. Nach einem gemeinsamen Startbriefing und 3‑2‑1-Countdown beginnt das Duell direkt. Es gibt kein Zeitlimit und keine Nachschubphasen. Der Sieger ist der Spieler, der den Gegner zuerst auf 0 LP bringt. Der Wind ändert sich alle 8–12 Sekunden zwischen −5 und +5 m/s, jeweils mit einer deutlichen Änderung. Der Windwechsel ist per Countdown angekündigt und auf beiden Geräten synchron. Bereits fliegende Geschosse behalten den beim Abwurf gültigen Wind. Nach jedem bestätigten Wurf werden die Regler auf 45° Wurfwinkel und 55 % Wurfstärke gesetzt; der nächste Wurf muss erneut gezielt werden. Der klassische Modus behält seine ursprünglich festen Wurfbedingungen innerhalb einer Kampfphase.
 
 Im Hauptmenü können beide Varianten für Bot-Training oder Multiplayer gewählt werden. Im Multiplayer-Lobbyfenster kann der Raumersteller die Auswahl nochmals festlegen; der Gast übernimmt den gewählten Spielmodus automatisch über den Host.
 
@@ -103,6 +103,6 @@ Regeltests: `npm test` (Node.js 18 oder neuer; keine Paketinstallation erforderl
 
 ## Versionsstand und Grenzen
 
-Spielbare fünfte Version, bewusst noch ohne globale Rangliste, Konten, weitere Arenen, Kollision zwischen Geschossen, wechselnde Position während einer Kampfphase, echte Bluetooth-Direktkopplung oder native Apps. Bumerang ist aktuell ein stabiler Wurfgegenstand, ohne Rückkehrmechanik. Die Preisbalance muss anhand realer 2-Minuten-Spiele getestet werden. Die automatisierten Tests prüfen die Spielregeln; die konkrete Netzwerkkompatibilität mit zwei echten Smartphones (Android/iOS) und der öffentlichen PeerJS-Infrastruktur muss nach dem GitHub-Upload überprüft werden.
+Spielbare sechste Version, bewusst noch ohne globale Rangliste, Konten, weitere Arenen, Kollision zwischen Geschossen, wechselnde Position während einer Kampfphase, echte Bluetooth-Direktkopplung oder native Apps. Bumerang ist aktuell ein stabiler Wurfgegenstand, ohne Rückkehrmechanik. Die Preisbalance muss anhand realer 2-Minuten-Spiele getestet werden. Die automatisierten Tests prüfen die Spielregeln; die konkrete Netzwerkkompatibilität mit zwei echten Smartphones (Android/iOS) und der öffentlichen PeerJS-Infrastruktur muss nach dem GitHub-Upload überprüft werden.
 
 Bei späteren Updates nach Änderungen an den App-Dateien die Versionsnummer in `engine.js` und `package.json` sowie den Cache-Namen in `sw.js` erhöhen. Beide Geräte müssen dieselbe Version geladen haben.

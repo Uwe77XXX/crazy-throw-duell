@@ -1,5 +1,5 @@
 // Zweigeräte-Verbindung: PeerJS-Raumcode (mit Internet) oder manuelles lokales WebRTC.
-const PREFIX='ctd-v05-';
+const PREFIX='ctd-v06-';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let peerLoad;
 function loadPeer(){

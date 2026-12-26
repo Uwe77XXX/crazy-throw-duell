@@ -134,3 +134,9 @@
  .quick-inventory .itemchip{min-width:88px;padding:2px 6px}
  .quick-inventory .itemchip .emoji{font-size:1.2rem}
 }
+
+/* V0.6 – a visible wind change warning in the quick duel. */
+.arena-badge.wind-warning{background:#60451d;border-color:#ffc85c;color:#fff4d7}
+@media(max-width:590px) and (orientation:portrait){
+ .quick-game .arena-badge{font-size:.59rem;max-width:96%;overflow:hidden;text-overflow:ellipsis}
+}

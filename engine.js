@@ -1,6 +1,8 @@
 // Crazy Throw Duell · unabhängige, host-autorisierte Spielsimulation.
-export const VERSION='0.5.0';
+export const VERSION='0.6.0';
 export const COUNTDOWN=3, CAPITAL=30, SHOP=null, BATTLE=120, G=9.81, PHYSICS_RATE=1.5;
+export const QUICK_AIM_DEFAULTS=Object.freeze({angle:45,power:55});
+export const QUICK_WIND_MIN=8, QUICK_WIND_MAX=12, QUICK_WIND_STRENGTH=5;
 export const MIN_CAPITAL=320; // Visible top-up; 40 old shop points × 8.
 export const ITEMS = [
  {id:'cotton',e:'⚪',name:'Wattebausch',kind:'throw',cost:8,damage:5,cd:1,speed:30,wind:1.75,desc:'Leicht und windanfällig'},
@@ -36,7 +38,7 @@ function player(profile) {
  return {name:String(profile.name||'Spieler').slice(0,20),avatar:clamp(Math.trunc(Number(profile.avatar)||0),0,14),lp:100,money:0,capitalLedger:null,inv:{},purchased:{},score:0,clicked:[],ready:false,shield:null,cooldown:0,slow:0,dots:[],aim:false,hits:0,throws:0,damage:0};
 }
 export function newMatch(profiles,opts={}) {
- const s={ruleset:opts.ruleset==='quick'?'quick':'classic',phase:'briefing',phaseId:0,left:null,round:0,players:profiles.map(player),dist:0,wind:0,grid:[],gridId:0,projectiles:[],events:[],nextId:1,time:0,paused:false,winner:null,bot:!!opts.bot,botAt:0,settling:false,phaseTime:0};
+ const s={ruleset:opts.ruleset==='quick'?'quick':'classic',phase:'briefing',phaseId:0,left:null,round:0,players:profiles.map(player),dist:0,wind:0,windNext:null,grid:[],gridId:0,projectiles:[],events:[],nextId:1,time:0,paused:false,winner:null,bot:!!opts.bot,botAt:0,settling:false,phaseTime:0};
  phase(s,'briefing',null);return s;
 }
 function event(s,label,kind,x=null,y=null,seat=null) {
@@ -71,10 +73,21 @@ function shop(s){
 }
 function startFight(s){
  phase(s,'battle',s.ruleset==='quick'?null:BATTLE);s.round++;
- s.dist=rng(28,64);s.wind=rng(-3,3);s.projectiles=[];
+ s.dist=rng(28,64);
+ s.wind=s.ruleset==='quick'?rng(-QUICK_WIND_STRENGTH,QUICK_WIND_STRENGTH):rng(-3,3);
+ s.windNext=s.ruleset==='quick'?s.time+rng(QUICK_WIND_MIN,QUICK_WIND_MAX):null;
+ s.projectiles=[];
  s.players.forEach(p=>{p.cooldown=0;p.slow=0;p.ready=false;p.dots=[]});
  s.botAt=s.time+2.5;
  event(s,'Kampf '+s.round,'round');
+}
+function changeQuickWind(s){
+ // Host picks a meaningfully different wind; clients receive the same signed value and schedule.
+ const candidates=Array.from({length:QUICK_WIND_STRENGTH*2+1},(_,i)=>i-QUICK_WIND_STRENGTH)
+   .filter(w=>Math.abs(w-s.wind)>=2);
+ s.wind=candidates[rng(0,candidates.length-1)];
+ s.windNext=s.time+rng(QUICK_WIND_MIN,QUICK_WIND_MAX);
+ event(s,'Windwechsel! Neu zielen','wind');
 }
 function combatEnd(s){
  if(s.players.some(p=>p.lp<=0)){
@@ -145,7 +158,7 @@ function throwItem(s,i,a){
   p.cooldown=item.cd;p.aim=false;p.throws++;
  }
  const o=shotOrigin(s.dist,i),v=shotVelocity(item,angle,power,i);
- s.projectiles.push({id:s.nextId++,seat:i,item:item.id,x:o.x,y:o.y,vx:v.vx,vy:v.vy,age:0});
+ s.projectiles.push({id:s.nextId++,seat:i,item:item.id,x:o.x,y:o.y,vx:v.vx,vy:v.vy,wind:s.wind,age:0});
  return true;
 }
 export function action(s,i,a){
@@ -211,12 +224,13 @@ export function tick(s,dt){
  }
  if(s.phase==='shop'){if(s.players.every(p=>p.ready))startFight(s);return}
  if(s.phase!=='battle')return;
+ if(s.ruleset==='quick'&&s.windNext!==null&&s.time>=s.windNext)changeQuickWind(s);
  s.players.forEach((p,i)=>{
   p.cooldown=Math.max(0,p.cooldown-dt);p.slow=Math.max(0,p.slow-dt);
   p.dots=p.dots.filter(dot=>{dot.delay-=dt;if(dot.delay<=0){dot.delay+=1;dot.ticks--;damage(s,i,dot.amount,'Folgeschaden',i===0?0:s.dist,4)}return dot.ticks>0});
  });
  s.projectiles=s.projectiles.filter(q=>{
-  let d=dt*PHYSICS_RATE,px=q.x,py=q.y,acc=s.wind*.28*BY_ID[q.item].wind;
+  let d=dt*PHYSICS_RATE,px=q.x,py=q.y,acc=(q.wind??s.wind)*.28*BY_ID[q.item].wind;
   q.x+=q.vx*d+.5*acc*d*d;q.y+=q.vy*d-.5*G*d*d;q.vx+=acc*d;q.vy-=G*d;q.age+=dt;
   const enemy=1-q.seat,p=s.players[enemy],tx=enemy===0?0:s.dist,sp=tx+(enemy===0?4:-4);
   const heightAt=plane=>py+(q.y-py)*(plane-px)/(q.x-px||1);

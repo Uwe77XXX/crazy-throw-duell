@@ -1,1 +1,1 @@
-{"name":"crazy-throw-duell","version":"0.5.0","private":true,"type":"module","scripts":{"test":"node --test tests/engine.test.js","serve":"python3 -m http.server 8080"}}
+{"name":"crazy-throw-duell","version":"0.6.0","private":true,"type":"module","scripts":{"test":"node --test tests/engine.test.js","serve":"python3 -m http.server 8080"}}
