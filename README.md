@@ -1,0 +1,96 @@
+# Crazy Throw Duell · Version 0.1.0
+
+Eigenständiges Wurf-Duell im Number-Rush-Universum. Zwei Smartphones im Querformat, zwei Spieler gleichzeitig, jeweils 100 LP. Die 15 Figuren stammen aus dem eigenen Vorgängerprojekt **Number Rush Duell 1.9.3**.
+
+## Start auf GitHub Pages
+
+1. Ein neues Repository auf GitHub erstellen, z. B. `crazy-throw-duell`.
+2. Das ZIP-Archiv entpacken. **Alle Dateien und Ordner aus dem Archiv direkt in die Wurzelebene des neuen Repositories hochladen**, sodass `index.html`, `manifest.webmanifest`, `sw.js`, `app.js` und der Ordner `assets` direkt im Repository liegen. Keinen weiteren übergeordneten Ordner anlegen.
+3. In GitHub unter **Settings → Pages** als Build-Quelle **Deploy from a branch** wählen, Branch **main**, Ordner **/ (root)**, speichern.
+4. Sobald die Bereitstellung abgeschlossen ist, den von GitHub angezeigten HTTPS-Link auf beiden Smartphones öffnen. Typischer Aufbau: `https://<GitHub-Benutzername>.github.io/crazy-throw-duell/`.
+5. Auf dem Android-Gerät im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“. Auf dem iPhone in Safari „Teilen → Zum Home-Bildschirm“ verwenden. Das Spiel ist vorzugsweise im Querformat zu spielen; die installierte PWA fordert Landscape an. Ob das Gerät die Orientierung erzwingt, hängt vom jeweiligen Betriebssystem und Browser ab.
+
+Keine Datenbank, kein API-Key, keine Build-Pipeline, kein Node-Server erforderlich. Alle Spielbestandteile sind statische Dateien. Das bisherige Number-Rush-Repository bleibt unberührt.
+
+## Multiplayer
+
+### Option A — einfacher sechsstelliger Raumcode (empfohlen)
+
+- Beide Geräte öffnen die gleiche App-Version, möglichst im gleichen WLAN oder im Hotspot eines der beiden Geräte.
+- Auf Handy 1 **2 Handys → Raumcode → Raum erstellen** wählen.
+- Auf Handy 2 **2 Handys → Raumcode → Code eingeben → Beitreten**.
+- Nach erfolgreicher Verbindung startet automatisch die Kapitaljagd.
+
+Der Raumcode verwendet die externe, öffentliche PeerJS-Signalisierung (PeerJS 1.5.5 wird von unpkg geladen). Eine Internetverbindung ist für den Aufbau erforderlich. Die eigentlichen Spielaktionen werden über einen WebRTC-Datenkanal ausgetauscht, nicht über eine Spiel-Datenbank. Der öffentliche Dienst ist nicht garantiert verfügbar; unterschiedliche Netze, restriktive Router oder Firewalls können eine direkte Verbindung verhindern. Es ist kein eigener TURN-Relay eingerichtet.
+
+### Option B — lokales WLAN/Hotspot, ohne Signalisierungsserver
+
+- Die App zunächst auf beiden Geräten online öffnen bzw. installieren, damit die statischen Dateien im Offline-Cache liegen.
+- Beide Geräte im selben WLAN oder Hotspot anmelden. Gastnetzwerke mit Client-Isolation müssen vermieden werden.
+- **2 Handys → Lokal / Hotspot** auf beiden Geräten wählen.
+- Handy 1 erstellt eine Einladung; den langen Code an Handy 2 kopieren/teilen.
+- Handy 2 fügt die Einladung ein und erstellt eine Antwort; dieser Antwortcode geht zurück an Handy 1.
+- Handy 1 fügt die Antwort ein und bestätigt „Verbinden“.
+
+Diese Option benötigt für die Signalisierung keinen Server und keinen STUN/TURN-Dienst. Sie setzt lokal erreichbare WebRTC-ICE-Kandidaten voraus. Der Austausch der Codes läuft manuell, nicht per Bluetooth. Die Kopplung kann insbesondere bei mobilen Browsern, mDNS- oder WLAN-Client-Isolation scheitern.
+
+### Wiederverbindung
+
+Der Host berechnet den Kampf verbindlich. Bei erkanntem Verbindungsabbruch pausiert das Spiel. Im Raumcode-Modus versucht der Gast die Verbindung automatisch neu aufzubauen, solange der Host-Raum und dieselbe App-Sitzung bestehen. Ein Neuladen oder endgültiges Schließen verliert das laufende Duell. Lokale Verbindungen können sich von einer vorübergehenden Unterbrechung erholen; nach endgültigem Abbruch neu koppeln. Der Browser-Wake-Lock wird während des Duells angefordert (sofern verfügbar). Eine PWA kann Home-Geste, erzwungenes Sperren und Systemunterbrechungen nicht vollständig verhindern.
+
+## Regeln
+
+### Kapitaljagd
+- 30 Sekunden, positives Zahlenfeld antippen, negative Zahlen vermeiden.
+- Das Feld enthält 60 Werte von −15 bis +20, Wechsel nach jeweils 3 Sekunden. Beide Spieler erhalten dasselbe Feld. 
+- 8 Rohpunkte = 1 Einkaufspunkt, abgerundet. Mindestens 40 Punkte Kapital pro Runde als Einstiegs-/Nachschubschutz.
+- Punkte werden addiert; bisheriges Guthaben bleibt erhalten.
+
+### Shop
+- 30 Sekunden oder bis beide bereit sind.
+- Wurf-, Verteidigungs- und Spezialgegenstände; + kaufen, − gibt nur Einkäufe der aktuellen Phase zurück.
+- Die Inventare und das Guthaben bleiben vor dem Gegner geheim.
+- Ein durchschnittliches Zielbudget von etwa 100 Punkten soll rund 15–25 Würfe inklusive Schutz ermöglichen. Kaufpreise und Zahlen-Umrechnung sind in v0.1 bewusst Testwerte.
+- Nicht ausgegebenes Guthaben und Restinventar bleiben im nächsten Shop erhalten.
+
+### Kampf
+- Beide 100 LP zum Start des gesamten Duells. Wurfphasen dauern **120 Sekunden**.
+- Zielwinkel 15–75°, Wurfstärke 10–100 %; Schwerkraft, Distanz (28–64 m) und Wind wirken auf jedes Geschoss unterschiedlich.
+- Die eigene Figur wird immer links angezeigt. Der Windpfeil ist auf die jeweilige Blickrichtung gespiegelt.
+- Gegenstand wählen, Winkel/Power einstellen und werfen. Nachladezeit gilt global pro Spieler, damit ein Wechsel des Gegenstands sie nicht umgeht.
+- Ein Schutzgegenstand hat eigene HP, absorbiert eingehende Würfe und kann überworfen werden. Überschüssiger Schaden wird an LP weitergegeben. Der nächste Schild kann erst aufgestellt werden, nachdem der aktive Schild zerstört ist. Schild-HP bleiben über den Nachkauf erhalten.
+- Notfall-Wattebausch: bei völlig leerem Wurfinventar kostenlos, 2 LP, 8 Sekunden Nachladezeit.
+- Spezial: Zielhilfe zeigt beim nächsten Wurf die komplette Flugkurve; Reparatur stellt bis zu 25 Schild-HP wieder her.
+- Nach 120 Sekunden sind keine neuen Würfe zulässig, bereits fliegende Geschosse und laufende Folgeschäden werden noch ausgewertet. Anschließend beginnt die Kapitaljagd erneut.
+- Kein LP-Heilen zwischen den Runden. Wer 0 LP hat, verliert; bei tödlichen Treffern im gleichen Simulationsschritt endet das Spiel unentschieden.
+- Training gegen einen Bot funktioniert ohne Multiplayer und nach dem ersten Laden auch offline.
+
+## Technische Struktur
+
+| Datei | Zweck |
+|---|---|
+| index.html, style.css | Oberfläche für Smartphone, Tablet und Desktop |
+| avatars.js | Figuren aus Number Rush Duell 1.9.3 |
+| engine.js | Spielregeln, Shop, Host-Validierung, physikalische Simulation |
+| app.js | Spieloberfläche, Animation, Bot-Modus, Multiplayer-Steuerung |
+| net.js | PeerJS-Raumcode und WebRTC-Kopplung |
+| manifest.webmanifest, sw.js | Installierbare PWA und Offline-Cache |
+| tests/engine.test.js | Automatisierte Regeltests mit der Node-Test-API |
+
+Die Host-Simulation nutzt einen festen 60-Hz-Simulationsschritt; Gast erhält autorisierte Ansichten des Spielstands, private Shop-Daten des Gegners werden nicht übertragen. Ein manipulierter Host ist in einer direkten Zweispieler-PWA nicht kryptografisch gegen Cheating abgesichert. Es werden keine Profile an eine Datenbank gesendet. Der Name und gewählte Avatar bleiben lokal auf dem Gerät gespeichert; Name und Avatar werden im Duell an den Mitspieler gesendet. Der externe PeerJS-Dienst dient dem Aufbau der Raumcode-Verbindung und erhält die dafür notwendigen Verbindungsdaten.
+
+## Lokal testen (optional)
+
+In der Repository-Wurzel:
+```bash
+python3 -m http.server 8080
+```
+Dann `http://localhost:8080` öffnen. Kein direkter Dateiaufruf via file://, da ES-Module und Service Worker einen Webserver benötigen.
+
+Regeltests: `npm test` (Node.js 18 oder neuer; keine Paketinstallation erforderlich).
+
+## Versionsstand und Grenzen
+
+Erster spielbarer Prototyp, bewusst noch ohne globale Rangliste, Konten, weitere Arenen, Kollision zwischen Geschossen, wechselnde Position während einer Kampfphase, echte Bluetooth-Direktkopplung oder native Apps. Bumerang ist aktuell ein stabiler Wurfgegenstand, ohne Rückkehrmechanik. Die Preisbalance muss anhand realer 2-Minuten-Spiele getestet werden. Die automatisierten Tests prüfen die Spielregeln; die konkrete Netzwerkkompatibilität mit zwei echten Smartphones (Android/iOS) und der öffentlichen PeerJS-Infrastruktur muss nach dem GitHub-Upload überprüft werden.
+
+Bei späteren Updates nach Änderungen an den App-Dateien die Versionsnummer in `engine.js` und `package.json` sowie den Cache-Namen in `sw.js` erhöhen. Beide Geräte müssen dieselbe Version geladen haben.
