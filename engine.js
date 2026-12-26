@@ -1,18 +1,19 @@
 // Crazy Throw Duell · unabhängige, host-autorisierte Spielsimulation.
-export const VERSION='0.6.0';
+export const VERSION='0.7.0';
 export const COUNTDOWN=3, CAPITAL=30, SHOP=null, BATTLE=120, G=9.81, PHYSICS_RATE=1.5;
 export const QUICK_AIM_DEFAULTS=Object.freeze({angle:45,power:55});
 export const QUICK_WIND_MIN=8, QUICK_WIND_MAX=12, QUICK_WIND_STRENGTH=5;
+export const BODY_HALF_WIDTH=2.25, BODY_HEIGHT=4.1;
 export const MIN_CAPITAL=320; // Visible top-up; 40 old shop points × 8.
 export const ITEMS = [
  {id:'cotton',e:'⚪',name:'Wattebausch',kind:'throw',cost:8,damage:5,cd:1,speed:30,wind:1.75,desc:'Leicht und windanfällig'},
  {id:'tomato',e:'🍅',name:'Tomate',kind:'throw',cost:24,damage:10,cd:3,speed:31,wind:1,desc:'Schnell nachgeladen'},
  {id:'banana',e:'🍌',name:'Banane',kind:'throw',cost:32,damage:15,cd:4,speed:31,wind:1.1,desc:'Bremst den Gegner 2 s'},
- {id:'sock',e:'🧦',name:'Stinkesocke',kind:'throw',cost:40,damage:20,cd:5,speed:30,wind:1.4,desc:'+4 LP Folgeschaden'},
+ {id:'sock',e:'🧦',name:'Stinkesocke',kind:'throw',cost:40,damage:20,cd:5,speed:30,wind:1.4,desc:'Bis +4 LP Folgeschaden'},
  {id:'boomerang',e:'🪃',name:'Bumerang',kind:'throw',cost:48,damage:20,cd:5,speed:32,wind:.8,desc:'Fliegt weit und stabil'},
  {id:'coconut',e:'🥥',name:'Kokosnuss',kind:'throw',cost:64,damage:30,cd:7,speed:30,wind:.55,desc:'Schwer und präzise'},
  {id:'brick',e:'🧱',name:'Ziegelstein',kind:'throw',cost:80,damage:35,cd:8,speed:29,wind:.35,desc:'50 % extra Schildschaden',shieldMult:1.5},
- {id:'bees',e:'🐝',name:'Bienenglas',kind:'throw',cost:96,damage:25,cd:8,speed:30,wind:.85,desc:'+8 LP Folgeschaden'},
+ {id:'bees',e:'🐝',name:'Bienenglas',kind:'throw',cost:96,damage:25,cd:8,speed:30,wind:.85,desc:'Bis +8 LP Folgeschaden'},
  {id:'cats',e:'🐈',name:'Beutel Katzen',kind:'throw',cost:144,damage:45,cd:12,speed:29,wind:.7,desc:'Chaotischer Volltreffer'},
  {id:'box',e:'📦',name:'Pappkarton',kind:'shield',cost:32,hp:15,height:3.3,desc:'Günstiger Schutz'},
  {id:'lid',e:'🗑️',name:'Mülltonnendeckel',kind:'shield',cost:56,hp:30,height:4,desc:'Kompakter Standard'},
@@ -26,7 +27,7 @@ export const FALLBACK={id:'emergency',e:'⚪',name:'Notfall-Wattebausch',kind:'t
 // The standard practice shot is always available, unlimited and has no gameplay cooldown.
 export const PRACTICE={id:'practice',e:'⚪',name:'Test-Wattebausch',kind:'throw',cost:0,damage:0,cd:0,speed:30,wind:1.75,desc:'Kostenloser Testwurf ohne Schaden und ohne Nachladezeit'};
 // Quick duel has its own unbounded 5-LP cotton weapon; no shopping or defense.
-export const QUICK_COTTON={id:'quick-cotton',e:'⚪',name:'Wattebausch',kind:'throw',cost:0,damage:5,cd:1,speed:30,wind:1.75,desc:'Unbegrenzt im Schnellduell · 5 LP · 1 s Nachladezeit'};
+export const QUICK_COTTON={id:'quick-cotton',e:'⚪',name:'Wattebausch',kind:'throw',cost:0,damage:5,cd:1,speed:30,wind:1.75,desc:'Unbegrenzt im Schnellduell · bis 5 LP · 1 s Nachladezeit'};
 export const BY_ID=Object.fromEntries([...ITEMS,FALLBACK,PRACTICE,QUICK_COTTON].map(i=>[i.id,i]));
 export const THROWS=ITEMS.filter(i=>i.kind==='throw');
 export const SHIELDS=ITEMS.filter(i=>i.kind==='shield');
@@ -121,24 +122,72 @@ export function aimEnvelope(dist,wind,seat,item,angle,power){
  const near=candidates[0],far=candidates.at(-1);
  return {near,far,minX:Math.min(landing(near),landing(far)),maxX:Math.max(landing(near),landing(far))};
 }
+// A hit's accuracy comes from the closest approach to the geometric center,
+// not the instant it first touches the outside edge of the hitbox.
+// The distance is dimensionless (one unit = the edge of the target).
+export function accuracyFactor(distance){
+ return 1-.7*clamp((distance-.2)/.8,0,1);
+}
+export function powerFactor(power){
+ // Weak throws still count. At 85% and above, full item damage is possible.
+ return .55+.45*clamp((power-10)/75,0,1);
+}
+export function hitDamage(item,power,accuracy=1){
+ return item.damage>0?clamp(Math.round(item.damage*powerFactor(power)*clamp(accuracy,.3,1)),1,item.damage):0;
+}
+function grade(accuracy){
+ return accuracy>=.99?'Volltreffer':accuracy>=.65?'Guter Treffer':'Streiftreffer';
+}
+export function bodyAccuracy(dist,shot,targetX){
+ const item=BY_ID[shot.item],o=shotOrigin(dist,shot.seat),v=shotVelocity(item,shot.angle,shot.power,shot.seat);
+ const acc=shot.wind*.28*item.wind,groundT=(v.vy+Math.sqrt(v.vy*v.vy+2*G*o.y))/G;
+ const centerY=BODY_HEIGHT/2;
+ const distanceSquared=t=>{
+  const dx=(o.x+v.vx*t+.5*acc*t*t-targetX)/BODY_HALF_WIDTH;
+  const dy=(o.y+v.vy*t-.5*G*t*t-centerY)/centerY;
+  return dx*dx+dy*dy;
+ };
+ // Sample the continuous unblocked trajectory and refine the best interval.
+ // This keeps the score independent of the 60-Hz collision sampling.
+ const n=Math.max(1,Math.ceil(groundT/.035)),dt=groundT/n;
+ let bestT=0,best=distanceSquared(0);
+ for(let i=1;i<=n;i++){const t=i*dt,d=distanceSquared(t);if(d<best){best=d;bestT=t}}
+ let lo=Math.max(0,bestT-dt),hi=Math.min(groundT,bestT+dt);
+ for(let i=0;i<18;i++){
+  const a=(2*lo+hi)/3,b=(lo+2*hi)/3;
+  if(distanceSquared(a)<=distanceSquared(b))hi=b;else lo=a;
+ }
+ return accuracyFactor(Math.sqrt(Math.min(best,distanceSquared((lo+hi)/2))));
+}
 function damage(s,seat,n,msg,x,y){
  const p=s.players[seat];const dealt=Math.min(p.lp,Math.max(0,Math.round(n)));p.lp-=dealt;s.players[1-seat].damage+=dealt;
  if(dealt)event(s,'−'+dealt+' LP'+(msg?' · '+msg:''),'hit',x,y,seat);
 }
 function impact(s,shot,seat,x,y,shield=false){
  const target=s.players[seat],item=BY_ID[shot.item];
- if(item.id==='practice'){event(s,shield?'Test: Schild getroffen':'Test: Figur getroffen','test',x,y,shot.seat);return}
- let dmg=item.damage;s.players[shot.seat].hits++;
+ const half=shield?BY_ID[target.shield.id].height/2:BODY_HEIGHT/2;
+ const accuracy=shield?accuracyFactor(Math.abs(y-half)/half):bodyAccuracy(s.dist,shot,seat===0?0:s.dist);
+ const label=grade(accuracy);
+ if(item.id==='practice'){event(s,'Test: '+label+(shield?' · Schild':''),'test',x,y,shot.seat);return}
+ let dmg=hitDamage(item,shot.power,accuracy);const initial=dmg;
+ s.players[shot.seat].hits++;
  if(shield&&target.shield){
-  const sh=target.shield, mult=item.shieldMult||1, blocked=Math.min(sh.hp,dmg*mult);
-  sh.hp=Math.max(0,Math.round(sh.hp-dmg*mult));dmg=Math.max(0,dmg-blocked/mult);
-  event(s,'−'+Math.round(blocked)+' Schild-HP','shield',x,y,seat);
+  const sh=target.shield,mult=item.shieldMult||1;
+  const blocked=Math.min(sh.hp,Math.round(dmg*mult));
+  sh.hp-=blocked;dmg=Math.max(0,dmg-Math.ceil(blocked/mult));
+  event(s,'−'+blocked+' Schild-HP · '+label,'shield',x,y,seat);
   if(sh.hp<=0){target.shield=null;event(s,'Schild kaputt!','break',x,y+1,seat)}
  }
  if(dmg>0){
-  damage(s,seat,dmg,'',x,y);
+  damage(s,seat,dmg,label,x,y);
   if(item.id==='banana'){target.slow=Math.max(target.slow,2);event(s,'Ausgerutscht!','special',x,y+2,seat)}
-  if(item.id==='sock'||item.id==='bees')target.dots.push({ticks:4,delay:1,amount:item.id==='sock'?1:2});
+  // Existing bonuses remain additional, but scale with the damage quality
+  // and any shield absorption (maximum 4 / 8 LP respectively).
+  if(item.id==='sock'||item.id==='bees'){
+   const maxBonus=item.id==='sock'?4:8;
+   const budget=Math.round(maxBonus*accuracy*powerFactor(shot.power)*dmg/initial);
+   if(budget>0)target.dots.push({delay:1,remaining:budget,amount:item.id==='sock'?1:2});
+  }
  }
 }
 function throwItem(s,i,a){
@@ -158,7 +207,7 @@ function throwItem(s,i,a){
   p.cooldown=item.cd;p.aim=false;p.throws++;
  }
  const o=shotOrigin(s.dist,i),v=shotVelocity(item,angle,power,i);
- s.projectiles.push({id:s.nextId++,seat:i,item:item.id,x:o.x,y:o.y,vx:v.vx,vy:v.vy,wind:s.wind,age:0});
+ s.projectiles.push({id:s.nextId++,seat:i,item:item.id,x:o.x,y:o.y,vx:v.vx,vy:v.vy,angle,power,wind:s.wind,age:0});
  return true;
 }
 export function action(s,i,a){
@@ -227,7 +276,7 @@ export function tick(s,dt){
  if(s.ruleset==='quick'&&s.windNext!==null&&s.time>=s.windNext)changeQuickWind(s);
  s.players.forEach((p,i)=>{
   p.cooldown=Math.max(0,p.cooldown-dt);p.slow=Math.max(0,p.slow-dt);
-  p.dots=p.dots.filter(dot=>{dot.delay-=dt;if(dot.delay<=0){dot.delay+=1;dot.ticks--;damage(s,i,dot.amount,'Folgeschaden',i===0?0:s.dist,4)}return dot.ticks>0});
+  p.dots=p.dots.filter(dot=>{dot.delay-=dt;if(dot.delay<=0){dot.delay+=1;const amount=Math.min(dot.remaining,dot.amount);dot.remaining-=amount;damage(s,i,amount,'Folgeschaden',i===0?0:s.dist,4)}return dot.remaining>0});
  });
  s.projectiles=s.projectiles.filter(q=>{
   let d=dt*PHYSICS_RATE,px=q.x,py=q.y,acc=(q.wind??s.wind)*.28*BY_ID[q.item].wind;
@@ -238,9 +287,9 @@ export function tick(s,dt){
    impact(s,q,enemy,sp,heightAt(sp),true);return false;
   }
   // Body rectangle: 4.5 m wide, 4.1 m high. Detect both entry and descent.
-  const inside=q.x>=tx-2.25&&q.x<=tx+2.25&&q.y>=0&&q.y<=4.1;
-  const entry=tx+(enemy===0?2.25:-2.25);
-  if(inside||(crosses(px,q.x,entry)&&heightAt(entry)>=0&&heightAt(entry)<=4.1)){
+  const inside=q.x>=tx-BODY_HALF_WIDTH&&q.x<=tx+BODY_HALF_WIDTH&&q.y>=0&&q.y<=BODY_HEIGHT;
+  const entry=tx+(enemy===0?BODY_HALF_WIDTH:-BODY_HALF_WIDTH);
+  if(inside||(crosses(px,q.x,entry)&&heightAt(entry)>=0&&heightAt(entry)<=BODY_HEIGHT)){
    impact(s,q,enemy,q.x,q.y,false);return false;
   }
   if(q.y<=0||q.x<-20||q.x>s.dist+20||q.age>10){

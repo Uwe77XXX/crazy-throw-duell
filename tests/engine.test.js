@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newMatch,tick,action,view,BY_ID,THROWS,FALLBACK,PRACTICE,QUICK_COTTON,QUICK_AIM_DEFAULTS,QUICK_WIND_MIN,QUICK_WIND_MAX,QUICK_WIND_STRENGTH,PHYSICS_RATE,trajectory,aimEnvelope,capitalBreakdown,MIN_CAPITAL,COUNTDOWN,CAPITAL,SHOP,BATTLE} from '../engine.js';
+import {newMatch,tick,action,view,BY_ID,THROWS,FALLBACK,PRACTICE,QUICK_COTTON,QUICK_AIM_DEFAULTS,accuracyFactor,powerFactor,hitDamage,bodyAccuracy,QUICK_WIND_MIN,QUICK_WIND_MAX,QUICK_WIND_STRENGTH,PHYSICS_RATE,trajectory,aimEnvelope,capitalBreakdown,MIN_CAPITAL,COUNTDOWN,CAPITAL,SHOP,BATTLE} from '../engine.js';
 const raw=()=>newMatch([{name:'A',avatar:0},{name:'B',avatar:1}]);
 const step=(s,t)=>{for(let i=0;i<Math.ceil(t*60);i++)tick(s,1/60)};
 const act=(s,i,a)=>action(s,i,{phaseId:s.phaseId,...a});
@@ -20,7 +20,7 @@ test('beide können gleichzeitig werfen; Wurf verbraucht Vorrat und hat Cooldown
  const s=battle();for(const p of s.players)p.inv.tomato=2;
  assert(act(s,0,{type:'throw',id:'tomato',angle:45,power:60}));assert(act(s,1,{type:'throw',id:'tomato',angle:45,power:60}));
  assert.equal(s.projectiles.length,2);assert.equal(s.players[0].inv.tomato,1);assert(!act(s,0,{type:'throw',id:'tomato',angle:45,power:60}));
- step(s,3);assert.equal(s.players[0].lp,90);assert.equal(s.players[1].lp,90);
+ step(s,3);assert.equal(s.players[0].lp,96);assert.equal(s.players[1].lp,96);
 });
 test('Schilde verbrauchen Bestand und reduzieren Schaden, Spezial repariert',()=>{
  const s=battle();s.players[1].inv.wood=1;s.players[1].inv.repair=1;s.players[0].inv.tomato=1;
@@ -38,7 +38,7 @@ test('Nachkauf nach 120 Sekunden; LP, Guthaben und Restbestand bleiben',()=>{
  step(s,120.1);assert.equal(s.phase,'countdown');untilCapital(s);assert.equal(s.players[0].lp,72);assert.equal(s.players[0].inv.tomato,3);assert.equal(s.players[0].money,19)
 });
 test('Gleichzeitige tödliche Treffer enden unentschieden',()=>{
- const s=battle();for(const p of s.players){p.lp=10;p.inv.tomato=1};act(s,0,{type:'throw',id:'tomato',angle:45,power:60});act(s,1,{type:'throw',id:'tomato',angle:45,power:60});step(s,4);assert.equal(s.phase,'ended');assert.equal(s.winner,-1);
+ const s=battle();for(const p of s.players){p.lp=4;p.inv.tomato=1};act(s,0,{type:'throw',id:'tomato',angle:45,power:60});act(s,1,{type:'throw',id:'tomato',angle:45,power:60});step(s,4);assert.equal(s.phase,'ended');assert.equal(s.winner,-1);
 });
 test('Pausierte Verbindung friert Zeit und Aktionen ein',()=>{const s=battle();let before=s.left;s.paused=true;step(s,5);assert.equal(s.left,before);assert(!act(s,0,{type:'throw',id:'emergency',angle:45,power:60}))});
 test('Bot spielt Kapital, kauft selbstständig und beginnt zu werfen',()=>{
@@ -153,7 +153,7 @@ test('Standard-Testwurf funktioniert während der regulären Nachladezeit, setzt
  assert(act(s,0,{type:'throw',id:'tomato',angle:45,power:60}));
  assert.equal(p.cooldown,3);assert(act(s,0,{type:'throw',id:'practice',angle:45,power:60}));
  assert.equal(p.cooldown,3);assert(!act(s,0,{type:'throw',id:'tomato',angle:45,power:60}));
- step(s,3.05);assert.equal(s.players[1].lp,90);assert.equal(p.throws,1);
+ step(s,3.05);assert.equal(s.players[1].lp,96);assert.equal(p.throws,1);
 });
 test('Testgeschosse können nicht gekauft werden und halten den Nachkauf nicht auf',()=>{
  const s=fresh();step(s,30.1);assert(!act(s,0,{type:'buy',id:'practice'}));
@@ -180,16 +180,16 @@ test('Schnellduell überspringt Zahlenspiel und Shop, beginnt nach Countdown mit
  assert(s.players.every(p=>p.lp===100&&p.money===0&&Object.keys(p.inv).length===0&&!p.shield));
  step(s,180);assert.equal(s.phase,'battle');assert.equal(s.round,1);assert.equal(s.left,null);
 });
-test('Schnellduell: unbegrenzte Wattebäusche treffen für exakt 5 LP ohne Verbrauch',()=>{
+test('Schnellduell: unbegrenzte Wattebäusche verursachen abgestuften Schaden ohne Verbrauch',()=>{
  const s=quickBattle(),p=s.players[0];
  assert.equal(QUICK_COTTON.damage,5);assert.equal(QUICK_COTTON.cd,1);
  assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));
  assert(!act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));
  assert(act(s,1,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));
- step(s,3);assert.equal(s.players[0].lp,95);assert.equal(s.players[1].lp,95);
+ step(s,3);assert.equal(s.players[0].lp,96);assert.equal(s.players[1].lp,96);
  assert.equal(p.money,0);assert.equal(Object.keys(p.inv).length,0);
  assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));
- step(s,3);assert.equal(s.players[1].lp,90);assert.equal(s.phase,'battle');
+ step(s,3);assert.equal(s.players[1].lp,92);assert.equal(s.phase,'battle');
 });
 test('Schnellduell erlaubt keine anderen Angriffe, Schilde, Spezialgegenstände oder Testwürfe',()=>{
  const s=quickBattle();s.players[0].inv={tomato:2,wood:1,aim:1};
@@ -199,9 +199,9 @@ test('Schnellduell erlaubt keine anderen Angriffe, Schilde, Spezialgegenstände 
  assert(!act(s,0,{type:'buy',id:'cotton'}));assert.equal(s.players[0].shield,null);
  assert(!act(battle(),0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));
 });
-test('Genau zwanzig erfolgreiche Schnell-Würfe beenden das Spiel ohne Nachschubphase',()=>{
+test('Zwanzig Volltreffer mit maximalem Schaden beenden das Schnellduell',()=>{
  const s=quickBattle();
- for(let i=0;i<20;i++){assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));step(s,3);}
+ for(let i=0;i<20;i++){assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:15,power:85}));step(s,3);}
  assert.equal(s.phase,'ended');assert.equal(s.winner,0);assert.equal(s.players[1].lp,0);assert.equal(s.players[0].damage,100);assert.equal(s.players[0].hits,20);
 });
 test('Schnellduell gegen Bot nutzt ausschließlich unbegrenzte Wattebäusche',()=>{
@@ -259,4 +259,79 @@ test('Auch beim stärksten Gegenwind ist die maximale Duelldistanz für beide Se
   const t=trajectory(64,wind,seat,QUICK_COTTON,40,100).at(-1);
   assert(seat===0?t.x>=64:t.x<=0);
  }
+});
+
+test('Schadensfaktor ist monoton, begrenzt und jeder echte Treffer kostet mindestens einen Punkt',()=>{
+ for(const item of [...THROWS,FALLBACK,PRACTICE,QUICK_COTTON]){
+  assert.equal(hitDamage(item,100,1),item.damage);
+  for(const power of [10,30,50,70,85,100]){
+   const edge=hitDamage(item,power,accuracyFactor(1)),center=hitDamage(item,power,accuracyFactor(0));
+   assert(edge<=center&&center<=item.damage);
+   assert(edge>=(item.damage?1:0));
+   assert(center>=hitDamage(item,Math.max(10,power-10),1));
+  }
+ }
+ assert.equal(hitDamage(BY_ID.sock,85,accuracyFactor(0)),20);
+ assert.equal(hitDamage(BY_ID.sock,85,accuracyFactor(1)),6);
+ assert.equal(hitDamage(BY_ID.sock,60,accuracyFactor(0)),17);
+ assert.equal(hitDamage(BY_ID.sock,60,accuracyFactor(1)),5);
+ assert.equal(powerFactor(85),1);
+});
+function oneShot(s,seat,id,angle,power){
+ if(s.ruleset==='classic'&&id!=='practice')s.players[seat].inv[id]=1;
+ assert(act(s,seat,{type:'throw',id,angle,power}));
+ step(s,5);
+ return {damage:s.players[seat].damage,events:s.events};
+}
+test('Reale Flugbahn: Volltreffer, Streiftreffer und Fehlschuss verursachen unterschiedlichen Schaden',()=>{
+ const full=oneShot(battle(),0,'sock',15,85);
+ const weak=oneShot(battle(),0,'sock',45,60);
+ const graze=oneShot(battle(),0,'sock',56,60);
+ const miss=oneShot(battle(),0,'sock',45,20);
+ const direct=x=>x.events.find(e=>e.kind==='hit'&&!e.label.includes('Folgeschaden'));
+ assert.equal(direct(full).label,'−20 LP · Volltreffer');
+ assert(direct(weak).label.includes('Volltreffer'));
+ assert(direct(graze).label.includes('Streiftreffer'));
+ assert(full.damage>weak.damage&&weak.damage>graze.damage&&graze.damage>0);
+ assert.equal(miss.damage,0);
+ assert.equal(direct(miss),undefined);
+});
+test('Schnellduell: mittige kräftige Treffer 5 LP, Randtreffer weniger und mindestens 1 LP',()=>{
+ const full=oneShot(quickBattle(),0,QUICK_COTTON.id,15,85);
+ const mid=oneShot(quickBattle(),0,QUICK_COTTON.id,45,60);
+ const edge=oneShot(quickBattle(),0,QUICK_COTTON.id,56,60);
+ assert.equal(full.damage,5);assert.equal(mid.damage,4);assert(edge.damage>=1&&edge.damage<mid.damage);
+ assert.equal(oneShot(quickBattle(),0,QUICK_COTTON.id,45,20).damage,0);
+ const s=quickBattle();
+ for(let i=0;i<20;i++){assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));step(s,3)}
+ assert.equal(s.phase,'battle');assert.equal(s.players[1].lp,20);
+ for(let i=0;i<5;i++){assert(act(s,0,{type:'throw',id:QUICK_COTTON.id,angle:45,power:60}));step(s,3)}
+ assert.equal(s.phase,'ended');assert.equal(s.winner,0);assert.equal(s.players[0].hits,25);
+});
+test('Spiegelsymmetrische Flugbahn ergibt dieselbe Treffergüte für beide Spieler',()=>{
+ for(const item of [...THROWS,QUICK_COTTON])for(const wind of [-5,0,5]){
+  const a=bodyAccuracy(35,{item:item.id,angle:39,power:65,wind,seat:0},35);
+  const b=bodyAccuracy(35,{item:item.id,angle:39,power:65,wind:-wind,seat:1},0);
+  assert(Math.abs(a-b)<1e-8);
+ }
+});
+test('Schilde erleiden bei einem mittigen Treffer mehr Schaden als am Rand, ohne LP-Schaden',()=>{
+ const shot=(angle,power)=>{
+  const s=battle();s.players[1].shield={id:'wood',hp:45};
+  oneShot(s,0,'tomato',angle,power);
+  assert.equal(s.players[1].lp,100);
+  return 45-s.players[1].shield.hp;
+ };
+ // At the shield plane, these two shots hit near the center and lower edge respectively.
+ assert(shot(16,75)>shot(20,75));
+});
+test('Schildbonus und Folgeschäden bleiben begrenzt; ein Schild kann den gesamten Schaden abfangen',()=>{
+ const s=battle();s.players[1].shield={id:'wall',hp:80};
+ oneShot(s,0,'brick',17,75);
+ assert(s.players[1].shield.hp<80&&s.players[1].lp===100);
+ const s2=battle();s2.players[1].shield={id:'wall',hp:80};
+ oneShot(s2,0,'sock',19,75);
+ assert.equal(s2.players[1].lp,100);assert.equal(s2.players[1].dots.length,0);
+ const t=battle();t.players[0].inv.sock=1;assert(act(t,0,{type:'throw',id:'sock',angle:15,power:85}));step(t,10);
+ assert.equal(t.players[0].damage,24);assert.equal(t.players[1].dots.length,0);
 });

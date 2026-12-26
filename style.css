@@ -140,3 +140,6 @@
 @media(max-width:590px) and (orientation:portrait){
  .quick-game .arena-badge{font-size:.59rem;max-width:96%;overflow:hidden;text-overflow:ellipsis}
 }
+
+/* V0.7 – target center for precision-based scoring. */
+.target-center{position:absolute;z-index:2;pointer-events:none;width:12px;height:12px;transform:translate(-50%,-50%);border:1.5px solid #fff9d6;border-radius:50%;box-shadow:0 0 0 1px #263e45a0;background:radial-gradient(circle,#fff9d6 0 1px,transparent 1.7px)}
